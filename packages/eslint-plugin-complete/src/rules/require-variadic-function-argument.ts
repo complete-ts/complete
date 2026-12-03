@@ -65,6 +65,7 @@ export const requireVariadicFunctionArgument = createRule<Options, MessageIds>({
         for (const [i, parameter] of parameters.entries()) {
           if (
             ts.isRestParameter(parameter)
+            && checker.isArrayType(checker.getTypeAtLocation(parameter))
             && node.arguments[i] === undefined
           ) {
             context.report({

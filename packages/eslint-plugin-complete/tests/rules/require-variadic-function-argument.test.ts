@@ -235,6 +235,39 @@ foo.bar();
   errors: [{ messageId: "noArgument" }],
 });
 
+valid.push({
+  name: "Empty variadic function call with a type parameter rest parameter",
+  code: `
+function foo<A extends string[]>(...things: A) {}
+foo();
+  `,
+});
+
+valid.push({
+  name: "Empty variadic function call with a tuple rest parameter",
+  code: `
+function foo(...[thing]: [] | [string]) {}
+foo();
+  `,
+});
+
+invalid.push({
+  name: "Empty variadic function call with a readonly array rest parameter",
+  code: `
+function foo(...things: readonly string[]) {}
+foo();
+  `,
+  errors: [{ messageId: "noArgument" }],
+});
+
+valid.push({
+  name: "Empty Function.prototype.call",
+  code: `
+function foo(this: unknown, ...things: string[]) {}
+foo.call(undefined);
+  `,
+});
+
 ruleTester.run(
   "require-variadic-function-argument",
   requireVariadicFunctionArgument,
