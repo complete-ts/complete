@@ -68,7 +68,10 @@ export const requireVariadicFunctionArgument = createRule<Options, MessageIds>({
           parameter !== undefined
           && otherParameters.length === 0
           && ts.isRestParameter(parameter)
-          && checker.isArrayType(checker.getTypeAtLocation(parameter))
+          && isArrayOfSpecificType(
+            checker,
+            checker.getTypeAtLocation(parameter),
+          )
           && node.arguments.length === 0
         ) {
           context.report({
@@ -84,6 +87,25 @@ export const requireVariadicFunctionArgument = createRule<Options, MessageIds>({
 /** A `this` parameter declares the type of `this`, so a call has no argument for it. */
 function isThisParameter(parameter: ts.ParameterDeclaration): boolean {
   return ts.isIdentifier(parameter.name) && parameter.name.text === "this";
+}
+
+/**
+ * A tuple or a type parameter already limits the number of arguments, and `any[]` or `unknown[]`
+ * accepts anything, including nothing.
+ */
+function isArrayOfSpecificType(
+  checker: ts.TypeChecker,
+  type: ts.Type,
+): boolean {
+  if (!checker.isArrayType(type)) {
+    return false;
+  }
+
+  const elementType = checker.getIndexTypeOfType(type, ts.IndexKind.Number);
+  return (
+    elementType !== undefined
+    && (elementType.flags & (ts.TypeFlags.Any | ts.TypeFlags.Unknown)) === 0
+  );
 }
 
 function isHardCodedException(node: TSESTree.CallExpression): boolean {

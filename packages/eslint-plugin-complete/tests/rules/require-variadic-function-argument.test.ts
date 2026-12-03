@@ -268,6 +268,31 @@ foo();
 });
 
 valid.push({
+  name: "Empty variadic function call with an any array rest parameter",
+  code: `
+function foo(...things: any[]) {}
+foo();
+  `,
+});
+
+valid.push({
+  name: "Empty variadic function call with an unknown array rest parameter",
+  code: `
+function foo(...things: unknown[]) {}
+foo();
+  `,
+});
+
+invalid.push({
+  name: "Empty push on an any array",
+  code: `
+const array: any[] = [];
+array.push();
+  `,
+  errors: [{ messageId: "noArgument" }],
+});
+
+valid.push({
   name: "Empty Function.prototype.call",
   code: `
 function foo(this: unknown, ...things: string[]) {}

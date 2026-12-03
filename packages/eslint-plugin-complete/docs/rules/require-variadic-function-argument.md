@@ -36,6 +36,8 @@ Thus, it does not report:
 - A rest parameter with a tuple type or a type parameter, such as in
   `Function.prototype.call` or `iterator.next`. TypeScript already checks the
   number of arguments for these.
+- A rest parameter of type `any[]` or `unknown[]`, such as in a mock function.
+  It accepts any arguments, including none.
 
 ## Hard-Coded Exceptions
 
