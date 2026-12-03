@@ -124,7 +124,6 @@ export function isASCII(str: string): boolean {
  * https://stackoverflow.com/questions/8334606/check-if-first-letter-of-word-is-a-capital-letter
  */
 export function isFirstLetterCapitalized(string: string): boolean {
-  // eslint-disable-next-line @typescript-eslint/prefer-string-starts-ends-with
   return FIRST_LETTER_CAPITALIZED_REGEX.test(string);
 }
 
@@ -345,10 +344,9 @@ export function satisfiesSemanticVersion(
   return (
     majorVersion > minimumMajorVersion
     || (majorVersion === minimumMajorVersion
-      && minorVersion > minimumMinorVersion)
-    || (majorVersion === minimumMajorVersion
-      && minorVersion === minimumMinorVersion
-      && patchVersion >= minimumPatchVersion)
+      && (minorVersion > minimumMinorVersion
+        || (minorVersion === minimumMinorVersion
+          && patchVersion >= minimumPatchVersion)))
   );
 }
 

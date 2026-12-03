@@ -46,7 +46,6 @@ export function capitalizeFirstLetter(string: string): string {
  * https://stackoverflow.com/questions/8334606/check-if-first-letter-of-word-is-a-capital-letter
  */
 export function isFirstLetterCapitalized(string: string): boolean {
-  // eslint-disable-next-line @typescript-eslint/prefer-string-starts-ends-with
   return FIRST_LETTER_CAPITALIZED_REGEX.test(string);
 }
 

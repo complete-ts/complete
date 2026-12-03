@@ -3,7 +3,6 @@
 /** @type {import("knip").KnipConfig} */
 const config = {
   eslint: {},
-  prettier: {},
 
   ignoreDependencies: [
     "@cspell/cspell-bundled-dicts", // Provided by "cspell" and imported in: cspell.config.jsonc
@@ -13,6 +12,8 @@ const config = {
     "markdownlint-cli2", // Executed in: scripts/lint.ts
     "npm-check-updates", // Needed by the "update" script.
   ],
+
+  prettier: {},
 
   workspaces: {
     "packages/complete-cli": {
