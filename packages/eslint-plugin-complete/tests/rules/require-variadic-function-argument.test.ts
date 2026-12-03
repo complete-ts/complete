@@ -218,6 +218,23 @@ foo.error();
   `,
 });
 
+valid.push({
+  name: "Normal variadic method call with a this parameter",
+  code: `
+declare const foo: { bar(this: unknown, ...things: string[]): void };
+foo.bar("thing");
+  `,
+});
+
+invalid.push({
+  name: "Empty variadic method call with a this parameter",
+  code: `
+declare const foo: { bar(this: unknown, ...things: string[]): void };
+foo.bar();
+  `,
+  errors: [{ messageId: "noArgument" }],
+});
+
 ruleTester.run(
   "require-variadic-function-argument",
   requireVariadicFunctionArgument,

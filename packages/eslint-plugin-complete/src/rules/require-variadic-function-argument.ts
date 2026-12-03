@@ -58,12 +58,11 @@ export const requireVariadicFunctionArgument = createRule<Options, MessageIds>({
           return;
         }
 
-        for (let i = 0; i < declaration.parameters.length; i++) {
-          const parameter = declaration.parameters[i];
-          if (parameter === undefined) {
-            continue;
-          }
+        const parameters = declaration.parameters.filter(
+          (parameter) => !isThisParameter(parameter),
+        );
 
+        for (const [i, parameter] of parameters.entries()) {
           if (
             ts.isRestParameter(parameter)
             && node.arguments[i] === undefined
@@ -78,6 +77,11 @@ export const requireVariadicFunctionArgument = createRule<Options, MessageIds>({
     };
   },
 });
+
+/** A `this` parameter declares the type of `this`, so a call has no argument for it. */
+function isThisParameter(parameter: ts.ParameterDeclaration): boolean {
+  return ts.isIdentifier(parameter.name) && parameter.name.text === "this";
+}
 
 function isHardCodedException(node: TSESTree.CallExpression): boolean {
   const { callee } = node;
