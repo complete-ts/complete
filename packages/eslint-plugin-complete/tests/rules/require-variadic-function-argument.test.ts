@@ -293,6 +293,14 @@ array.push();
 });
 
 valid.push({
+  name: "Using replaceChildren to remove every child",
+  code: `
+declare const element: { replaceChildren(...nodes: string[]): void };
+element.replaceChildren();
+  `,
+});
+
+valid.push({
   name: "Empty Function.prototype.call",
   code: `
 function foo(this: unknown, ...things: string[]) {}

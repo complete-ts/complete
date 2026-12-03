@@ -19,6 +19,9 @@ const LOGGER_METHOD_NAMES: ReadonlySet<string> = new Set([
 ]);
 /* eslint-enable perfectionist/sort-sets */
 
+/** Calling `element.replaceChildren()` with no arguments removes every child of the element. */
+const REPLACE_CHILDREN_METHOD_NAME = "replaceChildren";
+
 export const requireVariadicFunctionArgument = createRule<Options, MessageIds>({
   name: "require-variadic-function-argument",
   meta: {
@@ -115,6 +118,7 @@ function isHardCodedException(node: TSESTree.CallExpression): boolean {
   return (
     isConsoleOrWindowOrLoggerFunction(callee)
     || LOGGER_METHOD_NAMES.has(methodName)
+    || methodName === REPLACE_CHILDREN_METHOD_NAME
   );
 }
 

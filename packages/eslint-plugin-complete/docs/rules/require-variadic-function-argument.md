@@ -49,6 +49,9 @@ This rule is hard-coded to not throw an error with `console` methods (such as
 2. The TypeScript signatures for those functions are weird in that they have a
    rest parameter as the second parameter instead of the first one.
 
+It also allows `element.replaceChildren()` with no arguments, which is the usual
+way to remove every child of a DOM element.
+
 ## JSDoc Exceptions
 
 Sometimes, a variadic function can be written to intentionally allow for zero
