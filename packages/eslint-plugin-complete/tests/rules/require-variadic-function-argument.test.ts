@@ -37,13 +37,20 @@ foo("thing");
   `,
 });
 
-invalid.push({
+valid.push({
   name: "Empty variadic function call with mandatory argument",
   code: `
 function foo(mandatoryArg: string, ...things: string[]) {}
 foo("mandatory");
   `,
-  errors: [{ messageId: "noArgument" }],
+});
+
+valid.push({
+  name: "array.splice without items",
+  code: `
+const array = [1, 2, 3];
+array.splice(0, 1);
+  `,
 });
 
 valid.push({

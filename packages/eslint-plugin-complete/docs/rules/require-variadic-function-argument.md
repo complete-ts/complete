@@ -27,6 +27,16 @@ inserted into the array. Thus, the `myArray.push` line is a no-op.
 To protect against these kinds of errors, this rule requires that you always
 pass at least one argument to a variadic function.
 
+The rule checks a function only when its rest parameter is its only parameter
+(not counting a `this` parameter) and the rest parameter has an array type.
+Thus, it does not report:
+
+- A rest parameter that follows other parameters, such as in `setTimeout` or
+  `array.splice`. These arguments are optional extras.
+- A rest parameter with a tuple type or a type parameter, such as in
+  `Function.prototype.call` or `iterator.next`. TypeScript already checks the
+  number of arguments for these.
+
 ## Hard-Coded Exceptions
 
 This rule is hard-coded to not throw an error with `console` methods (such as
@@ -36,9 +46,6 @@ This rule is hard-coded to not throw an error with `console` methods (such as
    print a newline.
 2. The TypeScript signatures for those functions are weird in that they have a
    rest parameter as the second parameter instead of the first one.
-
-Additionally, this rule will not be flagged for `setTimeout` or `setInterval`,
-since those rest parameters are optional.
 
 ## JSDoc Exceptions
 

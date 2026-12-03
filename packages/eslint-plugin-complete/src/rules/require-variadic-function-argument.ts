@@ -62,17 +62,19 @@ export const requireVariadicFunctionArgument = createRule<Options, MessageIds>({
           (parameter) => !isThisParameter(parameter),
         );
 
-        for (const [i, parameter] of parameters.entries()) {
-          if (
-            ts.isRestParameter(parameter)
-            && checker.isArrayType(checker.getTypeAtLocation(parameter))
-            && node.arguments[i] === undefined
-          ) {
-            context.report({
-              loc: node.loc,
-              messageId: "noArgument",
-            });
-          }
+        // When a rest parameter follows other parameters, its arguments are optional extras.
+        const [parameter, ...otherParameters] = parameters;
+        if (
+          parameter !== undefined
+          && otherParameters.length === 0
+          && ts.isRestParameter(parameter)
+          && checker.isArrayType(checker.getTypeAtLocation(parameter))
+          && node.arguments.length === 0
+        ) {
+          context.report({
+            loc: node.loc,
+            messageId: "noArgument",
+          });
         }
       },
     };
@@ -90,7 +92,6 @@ function isHardCodedException(node: TSESTree.CallExpression): boolean {
 
   return (
     isConsoleOrWindowOrLoggerFunction(callee)
-    || isTimeoutFunction(callee)
     || LOGGER_METHOD_NAMES.has(methodName)
   );
 }
@@ -125,13 +126,6 @@ function isConsoleOrWindowOrLoggerFunction(
     && (object.name === "console"
       || object.name === "window"
       || object.name === "logger")
-  );
-}
-
-function isTimeoutFunction(callee: TSESTree.Expression): boolean {
-  return (
-    callee.type === AST_NODE_TYPES.Identifier
-    && (callee.name === "setTimeout" || callee.name === "setInterval")
   );
 }
 
