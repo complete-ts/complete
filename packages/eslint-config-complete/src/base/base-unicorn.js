@@ -408,6 +408,7 @@ export const baseUnicorn = defineConfig(
       "unicorn/prefer-object-iterable-methods": "error",
       "unicorn/prefer-observer-apis": "error",
       "unicorn/prefer-optional-catch-binding": "error",
+      "unicorn/prefer-options-parameter": "error",
       "unicorn/prefer-path2d": "error",
       "unicorn/prefer-private-class-fields": "error",
       "unicorn/prefer-promise-static-methods": "error",
@@ -418,6 +419,10 @@ export const baseUnicorn = defineConfig(
       "unicorn/prefer-queue-microtask": "error",
       "unicorn/prefer-reflect-apply": "error",
       "unicorn/prefer-regexp-escape": "error",
+
+      /** Superseded by the `regexp/prefer-regexp-exec` rule. */
+      "unicorn/prefer-regexp-exec": "off",
+
       "unicorn/prefer-regexp-test": "error",
       "unicorn/prefer-response-static-json": "error",
       "unicorn/prefer-scoped-selector": "error",
@@ -497,6 +502,7 @@ export const baseUnicorn = defineConfig(
       "unicorn/require-post-message-target-origin": "off",
 
       "unicorn/require-proxy-trap-boolean-return": "error",
+      "unicorn/require-spread-parentheses": "error",
       "unicorn/require-text-decoder-streaming": "error",
 
       /** The default is "multiline", which is not idiomatic in the TypeScript ecosystem. */

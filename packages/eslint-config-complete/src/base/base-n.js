@@ -142,5 +142,6 @@ export const baseN = defineConfig({
     "n/prefer-promises/fs": "off",
 
     "n/process-exit-as-throw": "error",
+    "n/require-child-process-timeout": "error",
   },
 });
