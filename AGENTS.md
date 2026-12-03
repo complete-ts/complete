@@ -16,3 +16,20 @@
   asking first.
 - When making a new lint rule for "eslint-plugin-complete", use the "bun run
   create-rule" script.
+- Publish a package only with the release script, from the root of the
+  repository: `bun run publish <package name> <version bump>` (for example,
+  `bun run publish eslint-plugin-complete patch`).
+  - Never run `npm publish`. It publishes `catalog:` and `workspace:`
+    dependencies as they are, and then nobody can install the package. The
+    script uses `bun publish`, which replaces them with real versions.
+  - If the script fails, do not finish the release by hand. Fix the cause (for
+    example, an expired npm token in `NPM_CONFIG_TOKEN`), and then run the
+    script again. A skipped version number is fine.
+  - After a release, check the published dependencies with
+    `npm view <package name>@<version> dependencies`. They must not contain
+    `catalog:` or `workspace:`. A new version can take a few minutes to appear.
+  - A package pins the exact versions of the packages in this repository that it
+    depends on. Thus, to ship a fix to their users, also publish each package
+    that depends on the fixed one. For example, after a fix to
+    `eslint-plugin-complete`, publish `eslint-config-complete` and then
+    `complete-lint`.
