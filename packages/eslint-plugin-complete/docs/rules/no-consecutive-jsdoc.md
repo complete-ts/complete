@@ -18,15 +18,15 @@ with an overview comment.
 
 ```ts
 // Bad
-/** Buzz and flash the clue count. */
-/** Check whether the clue type is allowed. */
-function isClueTypeAvailable() {}
+/** An unrelated comment. */
+/** Performs foo. */
+function foo() {}
 ```
 
 ```ts
 // Good
-/** Check whether the clue type is allowed. */
-function isClueTypeAvailable() {}
+/** Performs foo. */
+function foo() {}
 ```
 
 ## Options
