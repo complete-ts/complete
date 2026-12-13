@@ -6,7 +6,6 @@
 /** @type {import("knip").KnipConfig} */
 const config = {
   eslint: {},
-  prettier: {},
 
   ignoreDependencies: [
     "complete-lint", // This is a linting meta-package.
@@ -16,6 +15,8 @@ const config = {
     "prettier-plugin-organize-imports", // Provided by "complete-lint".
     "prettier-plugin-packagejson", // Provided by "complete-lint".
   ],
+
+  prettier: {},
 };
 
 export default config;
