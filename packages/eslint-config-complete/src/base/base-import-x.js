@@ -127,6 +127,8 @@ const STATIC_ANALYSIS = {
 
   "import-x/no-self-import": "error",
 
+  "import-x/no-self-package-import": "error",
+
   /**
    * Disabled because this is [already handled by the TypeScript
    * compiler](https://github.com/iamturns/eslint-config-airbnb-typescript/blob/master/lib/shared.js).

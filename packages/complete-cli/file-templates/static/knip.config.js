@@ -9,6 +9,7 @@ const config = {
 
   ignoreDependencies: [
     "complete-lint", // This is a linting meta-package.
+    "complete-tsconfig", // Provided by "complete-lint".
     "eslint", // Provided by "complete-lint".
     "eslint-config-complete", // Provided by "complete-lint".
     "prettier", // Provided by "complete-lint".

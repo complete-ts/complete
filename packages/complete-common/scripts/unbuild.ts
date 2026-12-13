@@ -1,4 +1,3 @@
-import { mapAsync, trimSuffix } from "complete-common";
 import {
   $,
   copyFileOrDirectory,
@@ -11,6 +10,7 @@ import {
 } from "complete-node";
 import os from "node:os";
 import path from "node:path";
+import { mapAsync, trimSuffix } from "../src/index.js";
 
 const TYPESCRIPT_FILE_EXTENSIONS = ["ts", "mts", "cts"] as const;
 

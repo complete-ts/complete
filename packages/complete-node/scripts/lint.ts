@@ -1,4 +1,4 @@
-import { lintCommands } from "complete-node";
+import { lintCommands } from "../src/index.js";
 
 await lintCommands(import.meta.dirname, [
   "tsc --noEmit",
