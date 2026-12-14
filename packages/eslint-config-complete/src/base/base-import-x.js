@@ -126,7 +126,6 @@ const STATIC_ANALYSIS = {
   "import-x/no-restricted-paths": "off",
 
   "import-x/no-self-import": "error",
-
   "import-x/no-self-package-import": "error",
 
   /**
