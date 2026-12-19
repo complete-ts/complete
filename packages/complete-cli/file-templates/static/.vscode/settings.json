@@ -67,7 +67,7 @@
   "js/ts.preferences.preferTypeOnlyAutoImports": true,
 
   // Show TypeScript errors for files that don't happen to be currently open, which makes TypeScript
-  // work similar to other compiled languages like Golang or Rust.
+  // work similarly to other compiled languages like Golang or Rust.
   "js/ts.tsserver.experimental.enableProjectDiagnostics": true,
 
   // Automatically run the formatter when certain files are saved. We intentionally do not group
