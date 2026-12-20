@@ -190,8 +190,8 @@ export const baseUnicorn = defineConfig({
     "unicorn/no-loss-of-precision": "off",
 
     "unicorn/no-magic-array-flat-depth": "error",
-
     "unicorn/no-magic-escape-sequences": "error",
+
     /** Superseded by the `complete/format-line-comments` rule. */
     "unicorn/no-manually-wrapped-comments": "off",
 
