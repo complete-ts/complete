@@ -96,6 +96,14 @@ const MY_OBJECT = {
   errors: [{ messageId: "readOnlyObject" }],
 });
 
+invalid.push({
+  name: "Writable set after a read-only declaration in the same statement",
+  code: `
+const MY_NUMBER = 1, MY_SET = new Set([1, 2, 3]);
+  `,
+  errors: [{ messageId: "readOnlySet" }],
+});
+
 ruleTester.run("require-capital-read-only", requireCapitalReadOnly, {
   valid,
   invalid,

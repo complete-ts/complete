@@ -318,7 +318,7 @@ export function isArrayBoolean(variable: unknown): variable is boolean[] {
 export function isArrayNumber(variable: unknown): variable is number[] {
   return (
     isArray(variable)
-    && variable.every((element) => typeof element === "string")
+    && variable.every((element) => typeof element === "number")
   );
 }
 

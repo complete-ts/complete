@@ -74,9 +74,8 @@ export const formatJSDocComments = createRule<Options, MessageIds>({
         maxLength - leftWhitespaceLength - " * ".length;
       let formattedText = formatText(text, effectiveMaxLength);
 
-      // - Disallow comments like: `/** *foo */`
-      // - We must escape the asterisk to avoid a run-time error.
-      formattedText = trimPrefix(formattedText, String.raw`\*`, true);
+      // Disallow comments like: `/** *foo */`
+      formattedText = trimPrefix(formattedText, "*", true);
 
       const canFitOnSingleLine = canFitOnSingleJSDocLine(
         formattedText,

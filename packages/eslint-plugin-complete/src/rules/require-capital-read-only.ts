@@ -57,7 +57,7 @@ export const requireCapitalReadOnly = createRule<Options, MessageIds>({
 
           const messageId = getErrorMessageId(type);
           if (messageId === undefined) {
-            return;
+            continue;
           }
 
           context.report({

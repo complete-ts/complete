@@ -1,4 +1,5 @@
 import chalk from "chalk";
+import { mapAsync } from "complete-common";
 import { $q, commandExists, isFile, readFile } from "complete-node";
 import path from "node:path";
 import yaml from "yaml";
@@ -165,8 +166,11 @@ export async function initGitRepository(
 }
 
 async function isGitNameAndEmailConfigured(): Promise<boolean> {
-  const { exitCode: nameExitCode } = await $q`git config --global user.name`;
-  const { exitCode: emailExitCode } = await $q`git config --global user.email`;
+  const $$q = $q({ reject: false });
+  const results = await mapAsync(
+    ["user.name", "user.email"],
+    async (key) => await $$q`git config --global ${key}`,
+  );
 
-  return nameExitCode === 0 && emailExitCode === 0;
+  return results.every((result) => result.exitCode === 0);
 }

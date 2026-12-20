@@ -363,17 +363,20 @@ export function titleCaseToKebabCase(string: string): string {
  *
  * @param string The string to trim.
  * @param prefix The prefix to trim.
- * @param trimAll Whether to remove multiple instances of the prefix, if they exist. If this is set
- *                to true, the prefix must only be a single character.
+ * @param trimAll Whether to remove multiple instances of the prefix, if they exist.
  */
 export function trimPrefix(
   string: string,
   prefix: string,
   trimAll = false,
 ): string {
-  if (trimAll) {
-    const regExp = new RegExp(`^${prefix}+`, "g");
-    return string.replaceAll(regExp, "");
+  if (trimAll && prefix !== "") {
+    let trimmedString = string;
+    while (trimmedString.startsWith(prefix)) {
+      trimmedString = trimmedString.slice(prefix.length);
+    }
+
+    return trimmedString;
   }
 
   return string.startsWith(prefix) ? string.slice(prefix.length) : string;

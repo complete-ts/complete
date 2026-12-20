@@ -158,73 +158,39 @@ export const preferReadonlyParameterTypes = createRule<Options, MessageIds>({
           }
 
           const type = services.getTypeAtLocation(actualParam);
-
-          if (onlyRecordsArraysMapsSet === true) {
-            // Handle the case of only checking records, arrays, maps, and sets.
-            const parts = unionTypeParts(type);
-            const hasAllBasicDataStructures = parts.every((t) => {
-              const typeName = getTypeName(t);
-              return (
-                typeName === "Array"
-                || typeName === "Map"
-                || typeName === "Set"
-                || typeName === "Record"
-              );
-            });
-
-            if (!hasAllBasicDataStructures) {
-              continue;
-            }
-
-            for (const t of parts) {
-              const typeName = getTypeName(t);
-
-              switch (typeName) {
-                case "Array":
-                case "Map":
-                case "Set": {
-                  context.report({
-                    node: actualParam,
-                    messageId: "shouldBeReadonly",
-                  });
-
-                  break;
-                }
-
-                case "Record": {
-                  const isReadOnly = isTypeReadonly(services.program, type, {
-                    treatMethodsAsReadonly,
-                    allow: allowedTypes,
-                  });
-
-                  if (!isReadOnly) {
-                    context.report({
-                      node: actualParam,
-                      messageId: "shouldBeReadonly",
-                    });
-                  }
-
-                  break;
-                }
-
-                default: {
-                  break;
-                }
-              }
-            }
-          } else {
-            // Handle the standard case.
-            const isReadOnly = isTypeReadonly(services.program, type, {
+          const isReadonly = () =>
+            isTypeReadonly(services.program, type, {
               treatMethodsAsReadonly,
               allow: allowedTypes,
             });
 
-            if (!isReadOnly) {
-              context.report({
-                node: actualParam,
-                messageId: "shouldBeReadonly",
-              });
+          let shouldReport: boolean;
+          if (onlyRecordsArraysMapsSet === true) {
+            const typeNames = unionTypeParts(type).map((t) => getTypeName(t));
+            const hasOnlyBasicDataStructures = typeNames.every(
+              (typeName) =>
+                typeName === "Array"
+                || typeName === "Map"
+                || typeName === "Set"
+                || typeName === "Record",
+            );
+            if (!hasOnlyBasicDataStructures) {
+              continue;
             }
+
+            const hasMutableCollection = typeNames.some(
+              (typeName) => typeName !== "Record",
+            );
+            shouldReport = hasMutableCollection || !isReadonly();
+          } else {
+            shouldReport = !isReadonly();
+          }
+
+          if (shouldReport) {
+            context.report({
+              node: actualParam,
+              messageId: "shouldBeReadonly",
+            });
           }
         }
       },

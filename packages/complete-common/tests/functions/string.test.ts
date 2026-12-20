@@ -192,6 +192,13 @@ describe("trimPrefix", () => {
     equal(trimPrefix("foo", "foo"), "");
     equal(trimPrefix("foo", "foo1"), "foo");
   });
+
+  test("trimAll", () => {
+    equal(trimPrefix("***foo", "*", true), "foo");
+    equal(trimPrefix("ababc", "ab", true), "c");
+    equal(trimPrefix("..foo", ".", true), "foo");
+    equal(trimPrefix("foo", "", true), "foo");
+  });
 });
 
 describe("trimSuffix", () => {

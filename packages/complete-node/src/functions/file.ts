@@ -370,7 +370,7 @@ export async function moveAllFilesInDirectory(
   await mapAsync(filePaths, async (filePath) => {
     const fileName = path.basename(filePath);
     const dstPath = path.join(dstDirectory, fileName);
-    await moveFileOrDirectory(fileName, dstPath);
+    await moveFileOrDirectory(filePath, dstPath);
   });
 }
 

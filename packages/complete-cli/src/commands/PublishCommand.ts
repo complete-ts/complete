@@ -1,10 +1,9 @@
 import { Command, Option } from "clipanion";
-import { assertDefined, isSemanticVersion } from "complete-common";
+import { isSemanticVersion } from "complete-common";
 import {
   $,
   fatalError,
   getPackageJSONFieldsMandatory,
-  getPackageManagerForProject,
   getPackageManagerInstallCommand,
   getPackageManagerLockFileName,
   getPackageManagersForProject,
@@ -42,18 +41,35 @@ export class PublishCommand extends Command {
   });
 
   async execute(): Promise<void> {
-    await validate();
+    validateVersionBumpType(this.versionBumpType);
+    const packageManager = await getPackageManagerUsedForExistingProject();
+    await validate(packageManager);
     await prePublish(
       this.versionBumpType,
       this.dryRun,
       this.skipLint,
       this.skipUpdate,
+      packageManager,
     );
-    await publish(this.dryRun);
+    await publish(this.dryRun, packageManager);
   }
 }
 
-async function validate() {
+function validateVersionBumpType(versionBumpType: string) {
+  if (
+    versionBumpType !== "major"
+    && versionBumpType !== "minor"
+    && versionBumpType !== "patch"
+    && versionBumpType !== "none"
+    && !isSemanticVersion(versionBumpType)
+  ) {
+    fatalError(
+      'The version must be one of "major", "minor", "patch", "none", or a specific semantic version like "1.2.3".',
+    );
+  }
+}
+
+async function validate(packageManager: PackageManager) {
   const isRepository = await isGitRepository(CWD);
   if (!isRepository) {
     fatalError(
@@ -76,19 +92,13 @@ async function validate() {
   }
 
   // Fail fast if we are not currently logged in. (There is no analogous bun command.)
-  const command = await getPublishCommand();
+  const command = getPublishCommand(packageManager);
   if (command === "npm") {
     await $`${command} whoami`;
   }
 }
 
-async function getPublishCommand() {
-  const packageManager = await getPackageManagerForProject(CWD);
-  assertDefined(
-    packageManager,
-    `Failed to get the package manager for the project at directory: ${CWD}`,
-  );
-
+function getPublishCommand(packageManager: PackageManager) {
   return packageManager === PackageManager.bun ? "bun" : "npm";
 }
 
@@ -101,9 +111,8 @@ async function prePublish(
   dryRun: boolean,
   skipLint: boolean,
   skipUpdate: boolean,
+  packageManager: PackageManager,
 ) {
-  const packageManager = await getPackageManagerUsedForExistingProject();
-
   await $`git pull --rebase`;
   await $`git push`;
   await updateDependencies(skipUpdate, dryRun, packageManager);
@@ -142,7 +151,10 @@ async function updateDependencies(
   }
 
   console.log('Updating dependencies in the "package.json" file...');
-  const hasNewDependencies = await updatePackageJSONDependencies(undefined);
+  const hasNewDependencies = await updatePackageJSONDependencies(
+    undefined,
+    false,
+  );
   if (!hasNewDependencies) {
     return;
   }
@@ -167,24 +179,6 @@ async function gitCommitAllAndPush(commitMessage: string) {
 async function incrementVersion(versionBumpType: string) {
   if (versionBumpType === "none") {
     return;
-  }
-
-  if (versionBumpType === "dev") {
-    throw new Error(
-      'The version bump type of "dev" is not currently supported.',
-    );
-  }
-
-  if (
-    versionBumpType !== "major"
-    && versionBumpType !== "minor"
-    && versionBumpType !== "patch"
-    && versionBumpType !== "dev"
-    && !isSemanticVersion(versionBumpType)
-  ) {
-    fatalError(
-      'The version must be one of "major", "minor", "patch", "dev", "none", or a specific semantic version like "1.2.3".',
-    );
   }
 
   // We always use `npm` here to avoid differences with the version command between package
@@ -224,7 +218,7 @@ async function tryRunPackageScript(
   fatalError(`Failed to run "${scriptName}".`);
 }
 
-async function publish(dryRun: boolean) {
+async function publish(dryRun: boolean, packageManager: PackageManager) {
   const { name, version } = await getPackageJSONFieldsMandatory(
     undefined,
     "name",
@@ -237,7 +231,7 @@ async function publish(dryRun: boolean) {
     const commitMessage = `chore: release ${version}`;
     await gitCommitAllAndPush(commitMessage);
 
-    const command = await getPublishCommand();
+    const command = getPublishCommand(packageManager);
 
     // - The "--access=public" flag is only technically needed for the first publish (unless the
     //   package is a scoped package), but it is saved here for posterity.

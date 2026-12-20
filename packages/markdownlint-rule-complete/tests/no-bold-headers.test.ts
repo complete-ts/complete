@@ -21,3 +21,29 @@ test("no-bold-headers", () => {
   expect(errors).toHaveLength(3);
   expect(fixed).toBe(output);
 });
+
+test("no-bold-headers with setext headers", () => {
+  const input = `
+**Bold Title**
+==============
+
+text
+
+**Bold**
+Title
+---
+
+text
+`;
+  const output = `
+# Bold Title
+
+text
+
+## Bold Title
+
+text
+`;
+  const { fixed } = testMarkdownlintRule(noBoldHeaders, input);
+  expect(fixed).toBe(output);
+});

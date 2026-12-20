@@ -107,6 +107,12 @@ function foo(arg1: boolean, record: Record<string, string>) {}
         `,
         errors: [{ messageId: "shouldBeReadonly" }],
       },
+      {
+        code: `
+function foo(collection: Map<string, string> | Set<string>) {}
+        `,
+        errors: [{ messageId: "shouldBeReadonly" }],
+      },
     ],
   },
 );

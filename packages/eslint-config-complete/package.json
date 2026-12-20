@@ -57,6 +57,6 @@
     "typescript": "catalog:"
   },
   "peerDependencies": {
-    "eslint": ">= 9.0.0"
+    "eslint": ">= 10.4.0"
   }
 }

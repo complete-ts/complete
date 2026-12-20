@@ -259,8 +259,12 @@ async function revertVersionsInPackageJSON(projectPath: string) {
     devDependencies[name] = version;
   }
   const packageJSONText = JSON.stringify(packageJSON);
-  await formatWithPrettier(packageJSONText, "json", projectPath);
-  await writeFile(packageJSONPath, packageJSONText);
+  const formattedPackageJSONText = await formatWithPrettier(
+    packageJSONText,
+    "json",
+    projectPath,
+  );
+  await writeFile(packageJSONPath, formattedPackageJSONText);
 }
 
 async function createPackageMetadataJSON(projectPath: string) {
@@ -273,9 +277,13 @@ async function createPackageMetadataJSON(projectPath: string) {
     packageMetadata.devDependencies[name] = dependencyLock;
   }
   const packageMetadataText = JSON.stringify(packageMetadata);
-  await formatWithPrettier(packageMetadataText, "json", projectPath);
+  const formattedPackageMetadataText = await formatWithPrettier(
+    packageMetadataText,
+    "json",
+    projectPath,
+  );
   const packageMetadataPath = path.join(projectPath, "package-metadata.json");
-  await writeFile(packageMetadataPath, packageMetadataText);
+  await writeFile(packageMetadataPath, formattedPackageMetadataText);
 }
 
 async function installNodeModules(

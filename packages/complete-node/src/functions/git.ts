@@ -45,7 +45,10 @@ export async function isGitDirectoryClean(
 export async function isGitRepository(
   gitRepositoryPath: string,
 ): Promise<boolean> {
-  const $$q = $q({ cwd: gitRepositoryPath });
+  const $$q = $q({
+    cwd: gitRepositoryPath,
+    reject: false,
+  });
   const result = await $$q`git rev-parse --is-inside-work-tree`;
   return result.exitCode === 0;
 }
