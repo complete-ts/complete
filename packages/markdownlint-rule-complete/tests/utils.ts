@@ -15,7 +15,6 @@ export function testMarkdownlintRule(rule: Rule, input: string) {
       default: false,
       [ruleName]: true,
     },
-
     customRules: [rule],
 
     /**

@@ -74,7 +74,6 @@ export const baseJSDoc = defineConfig(
           ],
         },
       ],
-
       "jsdoc/check-template-names": "error",
 
       /** Disabled because it is not needed in TypeScript. */
@@ -209,7 +208,6 @@ export const baseJSDoc = defineConfig(
       "jsdoc/require-property": "off",
 
       "jsdoc/require-property-description": "error",
-
       "jsdoc/require-property-name": "error",
 
       /** Disabled because it is not needed in TypeScript. */
@@ -256,9 +254,7 @@ export const baseJSDoc = defineConfig(
       "jsdoc/require-yields-check": "off",
 
       "jsdoc/require-yields-description": "error",
-
       "jsdoc/require-yields-type": "error",
-
       "jsdoc/sort-tags": "error",
 
       /** Superseded by the `complete/format-jsdoc-comments` rule. */

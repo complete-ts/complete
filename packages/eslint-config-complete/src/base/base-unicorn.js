@@ -131,7 +131,6 @@ export const baseUnicorn = defineConfig({
     "unicorn/no-console-spaces": "error",
     "unicorn/no-constant-zero-expression": "error",
     "unicorn/no-declarations-before-early-exit": "error",
-
     "unicorn/no-document-cookie": "error",
     "unicorn/no-double-comparison": "error",
     "unicorn/no-duplicate-if-branches": "error",
@@ -205,7 +204,6 @@ export const baseUnicorn = defineConfig({
     "unicorn/no-negated-condition": "error",
     "unicorn/no-negation-in-equality-check": "error",
     "unicorn/no-nested-ternary": "off", // eslint-config-prettier
-
     "unicorn/no-new-array": "error",
     "unicorn/no-new-buffer": "error",
     "unicorn/no-non-function-verb-prefix": "error",
@@ -224,7 +222,6 @@ export const baseUnicorn = defineConfig({
 
     "unicorn/no-redundant-comparison": "error",
     "unicorn/no-repeated-call-wrappers": "error",
-
     "unicorn/no-return-array-push": "error",
     "unicorn/no-selector-as-dom-name": "error",
     "unicorn/no-shorthand-property-overrides": "error",
@@ -244,7 +241,6 @@ export const baseUnicorn = defineConfig({
     "unicorn/no-typeof-undefined": "error",
     "unicorn/no-uncalled-method": "error",
     "unicorn/no-undeclared-class-members": "error",
-
     "unicorn/no-unnecessary-array-flat-depth": "error",
     "unicorn/no-unnecessary-array-flat-map": "error",
     "unicorn/no-unnecessary-array-splice-count": "error",
@@ -395,7 +391,6 @@ export const baseUnicorn = defineConfig({
     "unicorn/prefer-math-constants": "error",
     "unicorn/prefer-math-min-max": "error",
     "unicorn/prefer-math-trunc": "error",
-
     "unicorn/prefer-minimal-ternary": "error",
     "unicorn/prefer-modern-dom-apis": "error",
     "unicorn/prefer-modern-math-apis": "error",
@@ -480,7 +475,6 @@ export const baseUnicorn = defineConfig({
     "unicorn/prefer-url-href": "error",
     "unicorn/prefer-url-search-parameters": "error",
     "unicorn/prefer-while-loop-condition": "error",
-
     "unicorn/relative-url-style": "error",
     "unicorn/require-array-join-separator": "error",
 
