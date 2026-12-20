@@ -25,7 +25,6 @@ export const noExplicitMapSetLoops = createRule<Options, MessageIds>({
   },
   create(context) {
     const parserServices = ESLintUtils.getParserServices(context);
-    const checker = parserServices.program.getTypeChecker();
 
     return {
       ForOfStatement(node) {
@@ -40,11 +39,8 @@ export const noExplicitMapSetLoops = createRule<Options, MessageIds>({
         }
 
         const potentialMapOrSet = memberExpression.object;
-        const potentialMapOrSetTSNode =
-          parserServices.esTreeNodeToTSNodeMap.get(potentialMapOrSet);
-        const potentialMapOrSetType = checker.getTypeAtLocation(
-          potentialMapOrSetTSNode,
-        );
+        const potentialMapOrSetType =
+          parserServices.getTypeAtLocation(potentialMapOrSet);
 
         const potentialMapOrSetName = getTypeName(potentialMapOrSetType);
         if (potentialMapOrSetName === undefined) {

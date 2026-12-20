@@ -1,18 +1,16 @@
 import type { TSESLint, TSESTree } from "@typescript-eslint/utils";
 import { AST_NODE_TYPES, ESLintUtils } from "@typescript-eslint/utils";
+import {
+  isSymbolFlagSet,
+  isTypeFlagSet,
+  unionConstituents,
+} from "ts-api-utils";
 import ts from "typescript";
-import { isFlagSet, unionTypeParts } from "../typeUtils.js";
+import { checkPropertyOrder, getPropertyName } from "../sortProperties.js";
 import { createRule } from "../utils.js";
 
 type Options = [];
 type MessageIds = "incorrectAlphabeticalOrder" | "incorrectDeclaredTypeOrder";
-
-type Replacement = [range: TSESTree.Range, replacementText: string];
-
-interface SortableProperty {
-  readonly order: number;
-  readonly property: TSESTree.Property;
-}
 
 type SortKind = "alphabetical" | "declaredType";
 
@@ -49,105 +47,26 @@ export const sortObjects = createRule<Options, MessageIds>({
       ObjectExpression(node) {
         const tsNode = parserServices.esTreeNodeToTSNodeMap.get(node);
         const propertyOrder = getPropertyOrder(checker, tsNode, node);
+        const properties = node.properties.filter(
+          (property) => property.type === AST_NODE_TYPES.Property,
+        );
 
-        let highestSeenOrder = -1;
-        let highestSeenName: string | undefined;
-
-        for (const property of node.properties) {
-          if (property.type === AST_NODE_TYPES.SpreadElement) {
-            continue;
-          }
-
-          const propertyName = getPropertyName(property);
-          if (propertyName === undefined) {
-            continue;
-          }
-
-          const order = propertyOrder.order.get(propertyName);
-          if (order === undefined) {
-            continue;
-          }
-
-          if (highestSeenName !== undefined && order < highestSeenOrder) {
-            const replacement = getReplacementText(
-              sourceCode,
-              node,
-              propertyOrder.order,
-            );
-
-            context.report({
-              node: property.key,
-              messageId:
-                propertyOrder.kind === "alphabetical"
-                  ? "incorrectAlphabeticalOrder"
-                  : "incorrectDeclaredTypeOrder",
-              data: {
-                earlierName: propertyName,
-                laterName: highestSeenName,
-              },
-              ...(replacement !== undefined && {
-                fix(fixer) {
-                  const [range, replacementText] = replacement;
-                  return fixer.replaceTextRange(range, replacementText);
-                },
-              }),
-            });
-            return;
-          }
-
-          highestSeenOrder = order;
-          highestSeenName = propertyName;
-        }
+        checkPropertyOrder({
+          context,
+          properties,
+          propertyOrder: propertyOrder.order,
+          messageId:
+            propertyOrder.kind === "alphabetical"
+              ? "incorrectAlphabeticalOrder"
+              : "incorrectDeclaredTypeOrder",
+          fixable: properties.length === node.properties.length,
+          getSeparator: (firstProperty, lastProperty) =>
+            getSeparator(sourceCode, firstProperty, lastProperty),
+        });
       },
     };
   },
 });
-
-function getReplacementText(
-  sourceCode: TSESLint.SourceCode,
-  node: TSESTree.ObjectExpression,
-  propertyOrder: ReadonlyMap<string, number>,
-): Replacement | undefined {
-  const sortableProperties: SortableProperty[] = [];
-
-  for (const property of node.properties) {
-    if (property.type === AST_NODE_TYPES.SpreadElement) {
-      return undefined;
-    }
-
-    const propertyName = getPropertyName(property);
-    const order =
-      propertyName === undefined ? undefined : propertyOrder.get(propertyName);
-    if (order === undefined) {
-      return undefined;
-    }
-
-    sortableProperties.push({
-      order,
-      property,
-    });
-  }
-
-  const firstProperty = sortableProperties.at(0)?.property;
-  const lastProperty = sortableProperties.at(-1)?.property;
-  if (firstProperty === undefined || lastProperty === undefined) {
-    return undefined;
-  }
-
-  const range: TSESTree.Range = [firstProperty.range[0], lastProperty.range[1]];
-
-  if (hasCommentInRange(sourceCode, range)) {
-    return undefined;
-  }
-
-  const separator = getSeparator(sourceCode, firstProperty, lastProperty);
-  const replacementText = sortableProperties
-    .toSorted((a, b) => a.order - b.order)
-    .map(({ property }) => sourceCode.getText(property))
-    .join(separator);
-
-  return [range, replacementText];
-}
 
 function getSeparator(
   sourceCode: TSESLint.SourceCode,
@@ -160,34 +79,6 @@ function getSeparator(
   return firstLocation.line === lastLocation.line
     ? ", "
     : `,\n${" ".repeat(firstLocation.column)}`;
-}
-
-function getPropertyName(property: TSESTree.Property): string | undefined {
-  if (property.computed) {
-    return undefined;
-  }
-
-  const { key } = property;
-  switch (key.type) {
-    case AST_NODE_TYPES.Identifier: {
-      return key.name;
-    }
-
-    case AST_NODE_TYPES.Literal: {
-      return typeof key.value === "string" ? key.value : undefined;
-    }
-  }
-}
-
-function hasCommentInRange(
-  sourceCode: TSESLint.SourceCode,
-  range: TSESTree.Range,
-): boolean {
-  return sourceCode
-    .getAllComments()
-    .some(
-      (comment) => comment.range[0] >= range[0] && comment.range[1] <= range[1],
-    );
 }
 
 function getPropertyOrder(
@@ -355,7 +246,7 @@ function getMappedTypeArgument(
   let currentTypeArguments = typeArguments;
   while (currentSymbol !== undefined && !visited.has(currentSymbol)) {
     visited.add(currentSymbol);
-    if (isFlagSet(currentSymbol.flags, ts.SymbolFlags.Alias)) {
+    if (isSymbolFlagSet(currentSymbol, ts.SymbolFlags.Alias)) {
       currentSymbol = checker.getAliasedSymbol(currentSymbol);
       continue;
     }
@@ -423,7 +314,9 @@ function getTypeWithDeclaredProperties(
   tsNode: ts.Expression,
   node: TSESTree.ObjectExpression,
 ): ts.Type | undefined {
-  const objectTypes = unionTypeParts(type).filter(isObjectTypeWithProperties);
+  const objectTypes = unionConstituents(type).filter(
+    isObjectTypeWithProperties,
+  );
   if (objectTypes.length === 1) {
     return objectTypes[0];
   }
@@ -448,7 +341,8 @@ function getTypeWithDeclaredProperties(
 
 function isObjectTypeWithProperties(type: ts.Type): boolean {
   return (
-    isFlagSet(type.flags, ts.TypeFlags.Object | ts.TypeFlags.Intersection)
+    (isTypeFlagSet(type, ts.TypeFlags.Object)
+      || isTypeFlagSet(type, ts.TypeFlags.Intersection))
     && type.getProperties().length > 0
   );
 }
@@ -475,14 +369,13 @@ function hasAllObjectExpressionProperties(
   return true;
 }
 
+interface DeclarationPosition {
+  readonly containerKey: string;
+  readonly start: number;
+}
+
 interface PropertyDeclarationPosition {
-  readonly declarationPosition: {
-    readonly containerEnd: number;
-    readonly containerKey: string;
-    readonly containerStart: number;
-    readonly fileName: string;
-    readonly start: number;
-  };
+  readonly declarationPosition: DeclarationPosition;
   readonly propertyName: string;
 }
 
@@ -511,26 +404,15 @@ function getDeclarationPropertyOrder(
     });
   }
 
-  const firstFileName =
-    propertyDeclarationPositions.at(0)?.declarationPosition.fileName;
-  const firstContainerStart =
-    propertyDeclarationPositions.at(0)?.declarationPosition.containerStart;
-  const firstContainerEnd =
-    propertyDeclarationPositions.at(0)?.declarationPosition.containerEnd;
-
-  if (
-    firstFileName === undefined
-    || firstContainerStart === undefined
-    || firstContainerEnd === undefined
-  ) {
+  const firstContainerKey =
+    propertyDeclarationPositions.at(0)?.declarationPosition.containerKey;
+  if (firstContainerKey === undefined) {
     return undefined;
   }
 
   const hasMultipleContainers = propertyDeclarationPositions.some(
     ({ declarationPosition }) =>
-      declarationPosition.fileName !== firstFileName
-      || declarationPosition.containerStart !== firstContainerStart
-      || declarationPosition.containerEnd !== firstContainerEnd,
+      declarationPosition.containerKey !== firstContainerKey,
   );
   const containerOrder = hasMultipleContainers
     ? getInheritanceContainerOrder(checker, type)
@@ -546,11 +428,7 @@ function getDeclarationPropertyOrder(
     return undefined;
   }
 
-  if (
-    firstFileName === tsNode.getSourceFile().fileName
-    && firstContainerStart === tsNode.getStart()
-    && firstContainerEnd === tsNode.getEnd()
-  ) {
+  if (firstContainerKey === getContainerKey(tsNode)) {
     return new Map<string, number>();
   }
 
@@ -646,7 +524,7 @@ function getInheritanceContainerOrder(
 
 function getPropertyDeclarationPosition(
   property: ts.Symbol,
-): PropertyDeclarationPosition["declarationPosition"] | undefined {
+): DeclarationPosition | undefined {
   if (property.declarations?.length !== 1) {
     return undefined;
   }
@@ -657,10 +535,7 @@ function getPropertyDeclarationPosition(
   }
 
   return {
-    containerEnd: declaration.parent.getEnd(),
     containerKey: getContainerKey(declaration.parent),
-    containerStart: declaration.parent.getStart(),
-    fileName: declaration.getSourceFile().fileName,
     start: declaration.getStart(),
   };
 }

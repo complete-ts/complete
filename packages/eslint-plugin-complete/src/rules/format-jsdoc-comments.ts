@@ -1,4 +1,6 @@
 import { trimPrefix } from "../completeCommon.js";
+import type { MaxLengthOptions } from "../constants.js";
+import { MAX_LENGTH, MAX_LENGTH_SCHEMA } from "../constants.js";
 import { formatText } from "../format.js";
 import { getJSDocComments, getTextFromJSDocComment } from "../jsdoc.js";
 import {
@@ -7,18 +9,8 @@ import {
 } from "../utils.js";
 
 const EXTRA_NUM_CHARACTERS_TO_FIT_ON_JSDOC_SINGLE_LINE = 4;
-const DEBUG = false as boolean;
 
-/**
- * Matches the Airbnb style guide, which is the most popular JavaScript style guide in the world.
- */
-export const MAX_LENGTH = 100;
-
-export type Options = [
-  {
-    readonly maxLength: number;
-  },
-];
+export type Options = MaxLengthOptions;
 
 export type MessageIds = "incorrectlyFormatted";
 
@@ -33,93 +25,59 @@ export const formatJSDocComments = createRule<Options, MessageIds>({
       requiresTypeChecking: false,
     },
     fixable: "whitespace",
-    schema: [
-      {
-        type: "object",
-        properties: {
-          maxLength: {
-            type: "number",
-            description: "Maximum number of characters for a line.",
-          },
-        },
-        additionalProperties: false,
-      },
-    ],
+    schema: MAX_LENGTH_SCHEMA,
     defaultOptions: [{ maxLength: MAX_LENGTH }],
     messages: {
       incorrectlyFormatted: "Comment is not formatted correctly.",
     },
   },
+  create: (context, [{ maxLength }]) => ({
+    Program() {
+      for (const comment of getJSDocComments(context.sourceCode)) {
+        const leftWhitespaceLength = comment.loc.start.column;
+        const leftWhitespace = " ".repeat(leftWhitespaceLength);
+        const originalComment = `${leftWhitespace}/*${comment.value}*/`;
 
-  /**
-   * We need to write the rule in such a way that it operates on the entire source code instead of
-   * individual AST nodes:
-   * https://stackoverflow.com/questions/47429792/is-it-possible-to-get-comments-as-nodes-in-the-ast-using-the-typescript-compiler
-   */
-  create(context, [options]) {
-    const { maxLength } = options;
+        const text = getTextFromJSDocComment(comment.value);
+        const effectiveMaxLength =
+          maxLength - leftWhitespaceLength - " * ".length;
+        let formattedText = formatText(text, effectiveMaxLength);
 
-    const comments = context.sourceCode.getAllComments();
+        // Disallow comments like: `/** *foo */`
+        formattedText = trimPrefix(formattedText, "*", true);
 
-    // We only look at `/**` style comments on their own line.
-    const jsDocComments = getJSDocComments(comments);
+        const canFitOnSingleLine = canFitOnSingleJSDocLine(
+          formattedText,
+          effectiveMaxLength,
+        );
 
-    for (const comment of jsDocComments) {
-      const leftWhitespaceLength = comment.loc.start.column;
-      const leftWhitespace = " ".repeat(leftWhitespaceLength);
-      const originalComment = `${leftWhitespace}/*${comment.value}*/`;
+        const func = canFitOnSingleLine
+          ? getJSDocCommentSingleLine
+          : getJSDocCommentMultiLine;
+        const formattedComment = func(formattedText, leftWhitespace);
 
-      const text = getTextFromJSDocComment(comment.value);
-      const effectiveMaxLength =
-        maxLength - leftWhitespaceLength - " * ".length;
-      let formattedText = formatText(text, effectiveMaxLength);
+        if (
+          !areStringsEqualExcludingTrailingSpaces(
+            originalComment,
+            formattedComment,
+          )
+        ) {
+          context.report({
+            loc: comment.loc,
+            messageId: "incorrectlyFormatted",
+            fix: (fixer) => {
+              const [commentStart, commentEnd] = comment.range;
+              const commentBeginningOfLine =
+                commentStart - comment.loc.start.column;
+              const range = [commentBeginningOfLine, commentEnd] as const;
 
-      // Disallow comments like: `/** *foo */`
-      formattedText = trimPrefix(formattedText, "*", true);
-
-      const canFitOnSingleLine = canFitOnSingleJSDocLine(
-        formattedText,
-        effectiveMaxLength,
-      );
-
-      const func = canFitOnSingleLine
-        ? getJSDocCommentSingleLine
-        : getJSDocCommentMultiLine;
-      const formattedComment = func(formattedText, leftWhitespace);
-
-      if (DEBUG && originalComment !== formattedComment) {
-        console.log("originalComment:");
-        console.log(originalComment);
-        console.log("formattedComment:");
-        console.log(formattedComment);
+              return fixer.replaceTextRange(range, formattedComment);
+            },
+          });
+        }
       }
-
-      if (
-        !areStringsEqualExcludingTrailingSpaces(
-          originalComment,
-          formattedComment,
-        )
-      ) {
-        context.report({
-          loc: {
-            start: comment.loc.start,
-            end: comment.loc.end,
-          },
-          messageId: "incorrectlyFormatted",
-          fix: (fixer) => {
-            const [commentStart, commentEnd] = comment.range;
-            const commentBeginningOfLine =
-              commentStart - comment.loc.start.column;
-            const range = [commentBeginningOfLine, commentEnd] as const;
-
-            return fixer.replaceTextRange(range, formattedComment);
-          },
-        });
-      }
-    }
-
-    return {};
-  },
+    },
+  }),
 });
 
 /**

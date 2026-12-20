@@ -18,29 +18,28 @@ export const noConsecutiveJSDoc = createRule({
     },
   },
 
-  create(context) {
-    const comments = context.sourceCode.getAllComments();
-    const jsDocComments = getJSDocComments(comments);
+  create: (context) => ({
+    Program() {
+      const jsDocComments = getJSDocComments(context.sourceCode);
 
-    for (const [i, comment] of jsDocComments.entries()) {
-      const nextComment = jsDocComments[i + 1];
-      if (nextComment === undefined) {
-        continue;
+      for (const [i, comment] of jsDocComments.entries()) {
+        const nextComment = jsDocComments[i + 1];
+        if (nextComment === undefined) {
+          continue;
+        }
+
+        const textBetween = context.sourceCode.text.slice(
+          comment.range[1],
+          nextComment.range[0],
+        );
+        const isAdjacent = /^[^\S\n]*(?:\n[^\S\n]*)?$/v.test(textBetween);
+        if (isAdjacent) {
+          context.report({
+            loc: comment.loc,
+            messageId: "isConsecutive",
+          });
+        }
       }
-
-      const textBetween = context.sourceCode.text.slice(
-        comment.range[1],
-        nextComment.range[0],
-      );
-      const isAdjacent = /^[^\S\n]*(?:\n[^\S\n]*)?$/v.test(textBetween);
-      if (isAdjacent) {
-        context.report({
-          loc: comment.loc,
-          messageId: "isConsecutive",
-        });
-      }
-    }
-
-    return {};
-  },
+    },
+  }),
 });

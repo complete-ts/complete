@@ -59,8 +59,7 @@ export const typeDeclarationImmutability = createRule<Options, MessageIds>({
     const checker = program.getTypeChecker();
 
     function checkInterface(node: TSESTree.TSInterfaceDeclaration) {
-      const tsNode = parserServices.esTreeNodeToTSNodeMap.get(node);
-      const type = checker.getTypeAtLocation(tsNode);
+      const type = parserServices.getTypeAtLocation(node);
       const immutabilityCache: ImmutabilityCache = new WeakMap();
 
       if (

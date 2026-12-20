@@ -124,8 +124,7 @@ function getReplacementText(
   openingBrace: TSESTree.Token,
   closingBrace: TSESTree.Token,
 ): string | undefined {
-  const range: TSESTree.Range = [openingBrace.range[1], closingBrace.range[0]];
-  if (hasCommentInRange(sourceCode, range)) {
+  if (sourceCode.commentsExistBetween(openingBrace, closingBrace)) {
     return undefined;
   }
 
@@ -175,12 +174,11 @@ function getPropertyText(
 
   const openingBrace = sourceCode.getFirstToken(property.value);
   const closingBrace = sourceCode.getLastToken(property.value);
-  if (openingBrace === null || closingBrace === null) {
-    return sourceCode.getText(property);
-  }
-
-  const range: TSESTree.Range = [openingBrace.range[1], closingBrace.range[0]];
-  if (hasCommentInRange(sourceCode, range)) {
+  if (
+    openingBrace === null
+    || closingBrace === null
+    || sourceCode.commentsExistBetween(openingBrace, closingBrace)
+  ) {
     return sourceCode.getText(property);
   }
 
@@ -237,17 +235,6 @@ function canUseSingleLineBraces(
     prefix.length + replacementText.length + suffix.length
     <= PRETTIER_DEFAULT_PRINT_WIDTH
   );
-}
-
-function hasCommentInRange(
-  sourceCode: TSESLint.SourceCode,
-  range: TSESTree.Range,
-): boolean {
-  return sourceCode
-    .getAllComments()
-    .some(
-      (comment) => comment.range[0] >= range[0] && comment.range[1] <= range[1],
-    );
 }
 
 function getLineIndent(

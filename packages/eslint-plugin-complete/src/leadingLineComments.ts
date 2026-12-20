@@ -2,19 +2,6 @@ import type { TSESLint } from "@typescript-eslint/utils";
 import { TSESTree } from "@typescript-eslint/utils";
 import { isCommentOnOwnLine, isSeparatorLine } from "./comments.js";
 
-export function getLeadingLineComments(
-  sourceCode: TSESLint.SourceCode,
-  comments: readonly TSESTree.Comment[],
-): readonly TSESTree.Comment[] {
-  return comments.filter(
-    (comment) =>
-      comment.type === TSESTree.AST_TOKEN_TYPES.Line // i.e., a "//" comment
-      && comment.value.trim() !== ""
-      && !comment.value.startsWith("/") // Filter out triple slash directives
-      && isCommentOnOwnLine(sourceCode, comment),
-  );
-}
-
 /**
  * An object containing one or more contiguous leading line comments. For example:
  *
@@ -25,8 +12,22 @@ export function getLeadingLineComments(
  */
 // eslint-disable-next-line complete/type-declaration-immutability
 interface LeadingLineCommentBlock {
-  mergedText: string;
-  readonly originalComments: TSESTree.Comment[];
+  readonly mergedText: string;
+  readonly originalComments: readonly TSESTree.Comment[];
+  readonly firstComment: TSESTree.Comment;
+  readonly lastComment: TSESTree.Comment;
+}
+
+export function getLeadingLineComments(
+  sourceCode: Readonly<TSESLint.SourceCode>,
+): readonly TSESTree.Comment[] {
+  return sourceCode.getAllComments().filter(
+    (comment) =>
+      comment.type === TSESTree.AST_TOKEN_TYPES.Line // i.e., a "//" comment
+      && comment.value.trim() !== ""
+      && !comment.value.startsWith("/") // Filter out triple slash directives
+      && isCommentOnOwnLine(sourceCode, comment),
+  );
 }
 
 /**
@@ -47,65 +48,51 @@ export function getCommentBlocks(
 ): readonly LeadingLineCommentBlock[] {
   const commentBlocks: LeadingLineCommentBlock[] = [];
 
-  // We cannot use the `comments.entries` method because we mutate `i`.
-  for (let i = 0; i < comments.length; i++) {
-    // eslint-disable-next-line @typescript-eslint/no-non-null-assertion
-    const comment = comments[i]!;
+  for (const comment of comments) {
+    const text = getTextWithoutLeadingSpace(comment);
+    const previousCommentBlock = commentBlocks.at(-1);
 
-    /**
-     * Remove the initial space that will always live in front of comment line.
-     *
-     * For example, the comment of:
-     *
-     * ```ts
-     * // Foo.
-     * ```
-     *
-     * Has a comment value of: " Foo."
-     */
-    const firstCharacter = comment.value.at(0);
-    const firstCharacterIsSpace =
-      firstCharacter !== undefined && firstCharacter === " ";
-    const text = firstCharacterIsSpace ? comment.value.slice(1) : comment.value;
-
-    const commentBlock: LeadingLineCommentBlock = {
-      mergedText: text,
-      originalComments: [comment],
-    };
-
-    const commentIndex = i; // Make a copy of the comment index since we will mutate i later.
-    const firstCommentStartLine = comment.loc.start.line;
-
-    // Look for one or more "connecting" comments on the next subsequent lines.
-    for (let j = i + 1; j < comments.length; j++) {
-      const nextComment = comments[j];
-      if (nextComment === undefined) {
-        break;
-      }
-
-      // Break if we are on a non-contiguous line or if this is a "separator" line.
-      const nextCommentStartLine = nextComment.loc.start.line;
-      const lineDelta = j - commentIndex;
-      if (
-        nextCommentStartLine !== firstCommentStartLine + lineDelta
-        || isSeparatorLine(nextComment.value)
-      ) {
-        break;
-      }
-
-      commentBlock.mergedText += "\n";
-      const nextText = nextComment.value.slice(1);
-      commentBlock.mergedText += nextText;
-      commentBlock.originalComments.push(nextComment);
-
-      // Since we merged this comment, we can skip over examining it in the parent loop.
-      i++;
+    if (
+      previousCommentBlock === undefined
+      || !continuesCommentBlock(previousCommentBlock, comment)
+    ) {
+      commentBlocks.push({
+        mergedText: text,
+        originalComments: [comment],
+        firstComment: comment,
+        lastComment: comment,
+      });
+      continue;
     }
 
-    commentBlocks.push(commentBlock);
+    commentBlocks[commentBlocks.length - 1] = {
+      mergedText: `${previousCommentBlock.mergedText}\n${text}`,
+      originalComments: [...previousCommentBlock.originalComments, comment],
+      firstComment: previousCommentBlock.firstComment,
+      lastComment: comment,
+    };
   }
 
   return commentBlocks;
+}
+
+/**
+ * Prettier changes `//Foo.` to `// Foo.`, so the value of a comment will almost always begin with a
+ * space that is not part of the text.
+ */
+function getTextWithoutLeadingSpace(comment: TSESTree.Comment): string {
+  return comment.value.startsWith(" ") ? comment.value.slice(1) : comment.value;
+}
+
+/** A comment on the next line continues the block, unless it is a "separator" line. */
+function continuesCommentBlock(
+  commentBlock: LeadingLineCommentBlock,
+  comment: TSESTree.Comment,
+): boolean {
+  return (
+    comment.loc.start.line === commentBlock.lastComment.loc.start.line + 1
+    && !isSeparatorLine(comment.value)
+  );
 }
 
 export function allCommentsInBlockAreCommentedOutArrayElements(

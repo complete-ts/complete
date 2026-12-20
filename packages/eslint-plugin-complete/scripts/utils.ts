@@ -9,8 +9,8 @@ const RULE_NAME_PREFIX = `${PLUGIN_NAME}/`;
 export async function getRuleEntries(): Promise<
   ReadonlyArray<[string, RuleDefinition]>
 > {
-  // We have to dynamically import the "rules.ts" file because the scripts use ESM (so that they can
-  // leverage other helper functions in the monorepo) and the plugin uses CJS.
+  // We have to dynamically import the "rules.ts" file because the "generateRulesTS" function
+  // regenerates it before this function is called.
   const { rules } = await import("../src/rules.js");
 
   return Object.entries(rules).toSorted((a, b) => a[0].localeCompare(b[0]));

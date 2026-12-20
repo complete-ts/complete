@@ -1,7 +1,6 @@
 import { isSeparatorLine } from "../comments.js";
-import { assertDefined } from "../completeCommon.js";
 import type { CompleteSentenceMessageIds } from "../completeSentence.js";
-import { findSentence, getIncompleteSentences } from "../completeSentence.js";
+import { reportIncompleteSentences } from "../completeSentence.js";
 import { JAVASCRIPT_RESERVED_WORDS_SET } from "../constants.js";
 import {
   allCommentsInBlockAreCommentedOutArrayElements,
@@ -35,85 +34,54 @@ export const completeSentencesLineComments = createRule<
         "Leading line comments must not end with a double period. Did you make a typo?\n{{ sentence }}",
     },
   },
-  create(context) {
-    const { sourceCode } = context;
-    const comments = sourceCode.getAllComments();
+  create: (context) => ({
+    Program() {
+      const leadingLineComments = getLeadingLineComments(context.sourceCode);
+      const commentBlocks = getCommentBlocks(leadingLineComments);
 
-    // We only look at `//` style comments on their own line.
-    const leadingLineComments = getLeadingLineComments(sourceCode, comments);
-
-    // Sort the comments by blocks.
-    const commentBlocks = getCommentBlocks(leadingLineComments);
-
-    for (const [i, commentBlock] of commentBlocks.entries()) {
-      const firstComment = commentBlock.originalComments.at(0);
-      assertDefined(firstComment, "Failed to get the first comment.");
-
-      const lastComment = commentBlock.originalComments.at(-1);
-      assertDefined(lastComment, "Failed to get the last comment.");
-
-      // Commented out array elements are whitelisted.
-      if (allCommentsInBlockAreCommentedOutArrayElements(commentBlock)) {
-        continue;
-      }
-
-      // Comments in-between "separator lines" are whitelisted.
-      const previousCommentBlock = commentBlocks[i - 1];
-      if (
-        previousCommentBlock !== undefined
-        && isSeparatorLine(previousCommentBlock.mergedText)
-      ) {
-        continue;
-      }
-      const nextCommentBlock = commentBlocks[i + 1];
-      if (
-        nextCommentBlock !== undefined
-        && isSeparatorLine(nextCommentBlock.mergedText)
-      ) {
-        continue;
-      }
-
-      // Unlike JSDoc comments, we want to whitelist comment blocks that begin with JavaScript
-      // keywords. This is to make commenting out code less painful. e.g., `// const foo = 123;`
-      const text = commentBlock.mergedText;
-      const firstWord = getFirstWord(text);
-      if (JAVASCRIPT_RESERVED_WORDS_SET.has(firstWord)) {
-        continue;
-      }
-
-      const incompleteSentences = getIncompleteSentences(text);
-      let searchStart = firstComment.range[0];
-      for (const incompleteSentence of incompleteSentences) {
-        const sentenceRange = findSentence(
-          sourceCode.text,
-          incompleteSentence.sentence,
-          [searchStart, lastComment.range[1]],
-        );
-        if (sentenceRange !== undefined) {
-          searchStart = sentenceRange[1];
+      for (const [i, commentBlock] of commentBlocks.entries()) {
+        // Commented out array elements are whitelisted.
+        if (allCommentsInBlockAreCommentedOutArrayElements(commentBlock)) {
+          continue;
         }
 
-        context.report({
-          loc:
-            sentenceRange === undefined
-              ? {
-                  start: firstComment.loc.start,
-                  end: lastComment.loc.end,
-                }
-              : {
-                  start: sourceCode.getLocFromIndex(sentenceRange[0]),
-                  end: sourceCode.getLocFromIndex(sentenceRange[1]),
-                },
-          messageId: incompleteSentence.messageId,
-          data: {
-            sentence: incompleteSentence.sentence,
-          },
-        });
-      }
-    }
+        // Comments in-between "separator lines" are whitelisted.
+        const previousCommentBlock = commentBlocks[i - 1];
+        if (
+          previousCommentBlock !== undefined
+          && isSeparatorLine(previousCommentBlock.mergedText)
+        ) {
+          continue;
+        }
+        const nextCommentBlock = commentBlocks[i + 1];
+        if (
+          nextCommentBlock !== undefined
+          && isSeparatorLine(nextCommentBlock.mergedText)
+        ) {
+          continue;
+        }
 
-    return {};
-  },
+        // Unlike JSDoc comments, we want to whitelist comment blocks that begin with JavaScript
+        // keywords. This is to make commenting out code less painful. e.g., `// const foo = 123;`
+        const text = commentBlock.mergedText;
+        const firstWord = getFirstWord(text);
+        if (JAVASCRIPT_RESERVED_WORDS_SET.has(firstWord)) {
+          continue;
+        }
+
+        const { firstComment, lastComment } = commentBlock;
+        reportIncompleteSentences(
+          context,
+          text,
+          [firstComment.range[0], lastComment.range[1]],
+          {
+            start: firstComment.loc.start,
+            end: lastComment.loc.end,
+          },
+        );
+      }
+    },
+  }),
 });
 
 function getFirstWord(text: string): string {

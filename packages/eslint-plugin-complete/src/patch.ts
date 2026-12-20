@@ -3,6 +3,7 @@ import type {
   ImmutabilityOverrides,
 } from "is-immutable-type";
 import { Immutability, isImmutableType } from "is-immutable-type";
+import { isTupleTypeReference, isTypeReference } from "ts-api-utils";
 import ts from "typescript";
 
 /** TODO: Open a PR for this once the other PR is accepted. */
@@ -32,7 +33,7 @@ function cachePatchedImmutableTypes(
     seenTypes.add(typeToVisit);
 
     // The ReadonlyArray override does not match tuples reached through the type checker.
-    if (isTupleType(checker, typeToVisit)) {
+    if (isTupleTypeReference(typeToVisit)) {
       const typeArguments = checker.getTypeArguments(typeToVisit);
       for (const typeArgument of typeArguments) {
         visitType(typeArgument);
@@ -96,13 +97,6 @@ function cachePatchedImmutableTypes(
   visitType(type);
 }
 
-function isTupleType(
-  checker: ts.TypeChecker,
-  type: ts.Type,
-): type is ts.TupleTypeReference {
-  return checker.isTupleType(type);
-}
-
 function getTupleCacheKey(
   type: ts.TupleTypeReference,
 ): ts.Node | ts.Type | undefined {
@@ -121,13 +115,6 @@ function getGenericTupleAlias(
     && node.typeParameters !== undefined
     ? node
     : undefined;
-}
-
-function isTypeReference(type: ts.Type): type is ts.TypeReference {
-  return (
-    (type.flags & ts.TypeFlags.Object) !== 0
-    && ((type as ts.ObjectType).objectFlags & ts.ObjectFlags.Reference) !== 0
-  );
 }
 
 /**

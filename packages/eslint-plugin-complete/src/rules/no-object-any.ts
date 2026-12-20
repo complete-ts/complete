@@ -1,6 +1,6 @@
 import { isTypeReferenceType } from "@typescript-eslint/type-utils";
 import { ESLintUtils } from "@typescript-eslint/utils";
-import { isAny } from "../typeUtils.js";
+import { isIntrinsicAnyType } from "ts-api-utils";
 import { createRule, getOrdinalSuffix } from "../utils.js";
 
 export const noObjectAny = createRule({
@@ -26,14 +26,7 @@ export const noObjectAny = createRule({
     return {
       VariableDeclarator(node) {
         // From: https://github.com/typescript-eslint/typescript-eslint/issues/781
-        const tsNode = parserServices.esTreeNodeToTSNodeMap.get(node);
-
-        /**
-         * We have to use `leftTSNode.name` instead of `leftTSNode` to avoid run-time errors because
-         * the `typeChecker.getTypeAtLocation` method expects a `ts.BindingName` instead
-         * of a`ts.VariableDeclaration`: https://github.com/microsoft/TypeScript/issues/48878
-         */
-        const type = checker.getTypeAtLocation(tsNode.name);
+        const type = parserServices.getTypeAtLocation(node.id);
 
         if (!isTypeReferenceType(type)) {
           return;
@@ -41,7 +34,7 @@ export const noObjectAny = createRule({
 
         const typeArguments = checker.getTypeArguments(type);
         for (const [i, typeArgument] of typeArguments.entries()) {
-          if (isAny(typeArgument)) {
+          if (isIntrinsicAnyType(typeArgument)) {
             context.report({
               node,
               messageId: "noType",

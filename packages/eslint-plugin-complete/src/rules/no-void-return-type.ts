@@ -1,6 +1,6 @@
 import { AST_NODE_TYPES, ESLintUtils } from "@typescript-eslint/utils";
-import type ts from "typescript";
-import { getRealType, isVoid } from "../typeUtils.js";
+import ts from "typescript";
+import { getRealType, isTypeFlagSetInUnion } from "../typeUtils.js";
 import { createRule } from "../utils.js";
 
 export const noVoidReturnType = createRule({
@@ -21,17 +21,14 @@ export const noVoidReturnType = createRule({
   },
   create(context) {
     const parserServices = ESLintUtils.getParserServices(context);
-    const checker = parserServices.program.getTypeChecker();
 
     return {
       FunctionDeclaration(node) {
         // Exported functions are exempt from this rule.
         const { parent } = node;
         if (
-          // eslint-disable-next-line @typescript-eslint/no-unnecessary-condition
-          parent !== undefined
-          && (parent.type === AST_NODE_TYPES.ExportNamedDeclaration
-            || parent.type === AST_NODE_TYPES.ExportDefaultDeclaration)
+          parent.type === AST_NODE_TYPES.ExportNamedDeclaration
+          || parent.type === AST_NODE_TYPES.ExportDefaultDeclaration
         ) {
           return;
         }
@@ -47,8 +44,7 @@ export const noVoidReturnType = createRule({
           return;
         }
 
-        const tsNode = parserServices.esTreeNodeToTSNodeMap.get(typeAnnotation);
-        const type = checker.getTypeAtLocation(tsNode);
+        const type = parserServices.getTypeAtLocation(typeAnnotation);
 
         if (isVoidOrPromiseVoid(parserServices.program, type)) {
           context.report({
@@ -64,5 +60,5 @@ export const noVoidReturnType = createRule({
 
 function isVoidOrPromiseVoid(program: ts.Program, type: ts.Type): boolean {
   const realType = getRealType(program, type);
-  return isVoid(realType);
+  return isTypeFlagSetInUnion(realType, ts.TypeFlags.Void);
 }

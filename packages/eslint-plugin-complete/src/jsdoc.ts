@@ -1,9 +1,10 @@
+import type { TSESLint } from "@typescript-eslint/utils";
 import { TSESTree } from "@typescript-eslint/utils";
 
 export function getJSDocComments(
-  comments: readonly TSESTree.Comment[],
+  sourceCode: Readonly<TSESLint.SourceCode>,
 ): readonly TSESTree.Comment[] {
-  return comments.filter(
+  return sourceCode.getAllComments().filter(
     (comment) =>
       comment.type === TSESTree.AST_TOKEN_TYPES.Block // i.e., a "/*" comment
       && comment.value.startsWith("*"), // i.e., a "/**" comment

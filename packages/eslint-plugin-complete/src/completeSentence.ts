@@ -1,3 +1,4 @@
+import type { TSESLint, TSESTree } from "@typescript-eslint/utils";
 import { isEnumBlockLabel, isSpecialComment } from "./comments.js";
 import type { List } from "./list.js";
 import { getAdjustedList, reachedNewList } from "./list.js";
@@ -27,6 +28,52 @@ const SENTENCE_REGEX =
 const SENTENCE_SEPARATOR_IDENTIFIER = "___sentence_separator_identifier___";
 const IN_LINE_CODE_IDENTIFIER = "___in_line_code_identifier___";
 const LIST_ELEMENT_IDENTIFIER = "___list_element_identifier___";
+
+const CODE_TAG_NAMES = ["example", "import"] as const;
+
+/**
+ * Reports every incomplete sentence in the text of a comment. If a sentence can be found in the
+ * source code, only the sentence is reported instead of the whole comment.
+ *
+ * @param context The rule context.
+ * @param text The text of the comment, without the comment markers.
+ * @param range The range of the comment in the source code.
+ * @param loc The location of the comment in the source code.
+ */
+export function reportIncompleteSentences(
+  context: Readonly<TSESLint.RuleContext<CompleteSentenceMessageIds, []>>,
+  text: string,
+  range: readonly [start: number, end: number],
+  loc: TSESTree.SourceLocation,
+): void {
+  const { sourceCode } = context;
+  let searchStart = range[0];
+
+  for (const incompleteSentence of getIncompleteSentences(text)) {
+    const sentenceRange = findSentence(
+      sourceCode.text,
+      incompleteSentence.sentence,
+      [searchStart, range[1]],
+    );
+    if (sentenceRange !== undefined) {
+      searchStart = sentenceRange[1];
+    }
+
+    context.report({
+      data: {
+        sentence: incompleteSentence.sentence,
+      },
+      loc:
+        sentenceRange === undefined
+          ? loc
+          : {
+              end: sourceCode.getLocFromIndex(sentenceRange[1]),
+              start: sourceCode.getLocFromIndex(sentenceRange[0]),
+            },
+      messageId: incompleteSentence.messageId,
+    });
+  }
+}
 
 export function getIncompleteSentences(
   text: string,
@@ -78,23 +125,20 @@ function splitOnSpecialText(text: string): readonly string[] {
   // Remove multi-line code blocks.
   text = text.replaceAll(/```[\s\S]*```/gv, SENTENCE_SEPARATOR_IDENTIFIER);
 
-  // Remove example tag blocks. An example tag might be followed by another tag, so first look for
-  // that situation. Then, handle the situation where the example tag is the final tag.
-  text = text.replaceAll(
-    // We use `[\s\S]` instead of `.` because the latter does not match a new line.
-    /@example[\s\S]*?@/gv,
-    `${SENTENCE_SEPARATOR_IDENTIFIER}@`,
-  );
-  text = text.replaceAll(/@example[\s\S]*/gv, "");
-
-  // Remove import tag blocks. An import tag contains code, so it is not expected to be a complete
-  // sentence. (This is copy-pasted from the code that handles example tags above.)
-  text = text.replaceAll(
-    // We use `[\s\S]` instead of `.` because the latter does not match a new line.
-    /@import[\s\S]*?@/gv,
-    `${SENTENCE_SEPARATOR_IDENTIFIER}@`,
-  );
-  text = text.replaceAll(/@import[\s\S]*/gv, "");
+  // Remove example tag blocks and import tag blocks, since they contain code. A tag block might be
+  // followed by another tag, so first look for that situation. Then, handle the situation where the
+  // tag block is the final tag. (We use `[\s\S]` instead of `.` because the latter does not match a
+  // new line.)
+  for (const tagName of CODE_TAG_NAMES) {
+    text = text.replaceAll(
+      new RegExp(String.raw`@${tagName}[\s\S]*?@`, "gv"),
+      `${SENTENCE_SEPARATOR_IDENTIFIER}@`,
+    );
+    text = text.replaceAll(
+      new RegExp(String.raw`@${tagName}[\s\S]*`, "gv"),
+      "",
+    );
+  }
 
   // Replace the link tags with the link text. Note that if we replace them with a sentence
   // separator instead, then the following sentence would fail: Get the name of a peripheral wrapped
@@ -123,15 +167,10 @@ function splitOnSpecialText(text: string): readonly string[] {
   // past blocks, so we manually insert a sentence separator.
   text = text.replaceAll("\n\n", `\n${SENTENCE_SEPARATOR_IDENTIFIER}\n`);
 
-  // Handle quoted periods.
+  // Handle quoted periods and question marks.
   // e.g., Please ignore the '.' character.
-  text = text.replaceAll(/'\.+'/gv, "");
-  text = text.replaceAll(/"\.+"/gv, "");
-
-  // Handle quoted question marks.
   // e.g., This text contains "???" in the middle.
-  text = text.replaceAll(/'\?+'/gv, "");
-  text = text.replaceAll(/"\?+"/gv, "");
+  text = text.replaceAll(/(?<quote>["'])(?:\.+|\?+)\k<quote>/gv, "");
 
   const lines = text.split("\n");
   const newLines: string[] = [];
@@ -168,14 +207,10 @@ function splitOnSpecialText(text: string): readonly string[] {
 
     // Remove the periods from some common abbreviations so that they do not mess up the sentence
     // parsing.
-    line = line.replaceAll(/\bDr\.\s+/gv, "Dr");
-    line = line.replaceAll(/\bJr\.\s+/gv, "Jr");
-    line = line.replaceAll(/\bMr\.\s+/gv, "Mr");
-    line = line.replaceAll(/\bMrs\.\s+/gv, "Mrs");
-    line = line.replaceAll(/\bMs\.\s+/gv, "Ms");
-    line = line.replaceAll(/\bSr\.\s+/gv, "Sr");
-    line = line.replaceAll(/\bSt\.\s+/gv, "St");
-    line = line.replaceAll(/\betc\.\s+/gv, "etc");
+    line = line.replaceAll(
+      /\b(?<abbreviation>Dr|Jr|Mr|Mrs|Ms|Sr|St|etc)\.\s+/gv,
+      "$<abbreviation>",
+    );
 
     // Replace list bullet headers, since they are never part of a sentence. We also need to mark
     // that this sentence is a list element for the purposes of ignoring any incomplete sentences.
@@ -277,7 +312,7 @@ function getInlineLinkReplacement(linkContent: string): string {
  * @returns The range of the sentence in the source code, or undefined if the sentence was changed
  *          too much to find (such as when it contained a URL).
  */
-export function findSentence(
+function findSentence(
   sourceText: string,
   sentence: string,
   range: readonly [start: number, end: number],
@@ -449,39 +484,10 @@ const MONTHS_SET: ReadonlySet<string> = new Set([
 ]);
 /* eslint-enable perfectionist/sort-sets */
 
-// eslint-disable-next-line perfectionist/sort-sets
-const ORDINALS_SET: ReadonlySet<string> = new Set(["st", "nd", "rd", "th"]);
-
 function isDate(text: string) {
-  text = text.trim();
-
-  const match1 = /^(?<month>[a-z]+) \d+(?<ordinal>nd|rd|st|th)$/iv.exec(text);
-  if (match1 !== null && match1.groups !== undefined) {
-    const { month, ordinal } = match1.groups;
-    if (
-      month !== undefined
-      && ordinal !== undefined
-      && MONTHS_SET.has(month)
-      && ORDINALS_SET.has(ordinal)
-    ) {
-      return true;
-    }
-  }
-
-  const match2 = /^(?<month>[a-z]+) \d+(?<ordinal>nd|rd|st|th), \d+$/iv.exec(
-    text,
+  const match = /^(?<month>[A-Za-z]+) \d+(?:nd|rd|st|th)(?:, \d+)?$/v.exec(
+    text.trim(),
   );
-  if (match2 !== null && match2.groups !== undefined) {
-    const { month, ordinal } = match2.groups;
-    if (
-      month !== undefined
-      && ordinal !== undefined
-      && MONTHS_SET.has(month)
-      && ORDINALS_SET.has(ordinal)
-    ) {
-      return true;
-    }
-  }
-
-  return false;
+  const month = match?.groups?.["month"];
+  return month !== undefined && MONTHS_SET.has(month);
 }

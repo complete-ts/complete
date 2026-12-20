@@ -19,12 +19,10 @@ export const noUndefinedReturnType = createRule({
   },
   create(context) {
     const parserServices = ESLintUtils.getParserServices(context);
-    const checker = parserServices.program.getTypeChecker();
 
     return {
       FunctionDeclaration(node) {
-        const tsNode = parserServices.esTreeNodeToTSNodeMap.get(node);
-        const type = checker.getTypeAtLocation(tsNode);
+        const type = parserServices.getTypeAtLocation(node);
         const signatures = type.getCallSignatures();
         for (const signature of signatures) {
           const returnType = signature.getReturnType();

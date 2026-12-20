@@ -1,20 +1,21 @@
-// Some of the functions are copy-pasted here from the `typescript-eslint` repository and slightly
-// modified.
-
 import {
   isPromiseLike,
   isTypeReferenceType,
 } from "@typescript-eslint/type-utils";
-import ts from "typescript";
+import { unionConstituents } from "ts-api-utils";
+import type ts from "typescript";
 
-/** Gets all of the type flags in a type, iterating through unions automatically. */
-function getTypeFlags(type: ts.Type): number | ts.TypeFlags {
-  let flags = 0;
-  for (const t of unionTypeParts(type)) {
-    flags |= t.flags;
-  }
-  return flags;
-}
+export type MutableCollectionKind = "array" | "map" | "set";
+
+/** The read-only versions are named "ReadonlyArray", "ReadonlyMap", and "ReadonlySet". */
+const MUTABLE_COLLECTION_TYPE_NAMES: ReadonlyMap<
+  string,
+  MutableCollectionKind
+> = new Map([
+  ["Array", "array"],
+  ["Map", "map"],
+  ["Set", "set"],
+]);
 
 /** If the type is a `Promise`, this will unwrap it. */
 export function getRealType(program: ts.Program, type: ts.Type): ts.Type {
@@ -30,6 +31,25 @@ export function getRealType(program: ts.Program, type: ts.Type): ts.Type {
   }
 
   return type;
+}
+
+export function getMutableCollectionKind(
+  type: ts.Type,
+): MutableCollectionKind | undefined {
+  const typeName = getTypeName(type);
+  return typeName === undefined
+    ? undefined
+    : MUTABLE_COLLECTION_TYPE_NAMES.get(typeName);
+}
+
+/**
+ * The `getDeclaration` method is typed as returning `ts.SignatureDeclaration`, but it returns
+ * undefined for some signatures.
+ */
+export function getSignatureDeclaration(
+  signature: ts.Signature,
+): ts.SignatureDeclaration | undefined {
+  return signature.getDeclaration();
 }
 
 export function getTypeName(type: ts.Type): string | undefined {
@@ -55,17 +75,6 @@ export function getTypeName(type: ts.Type): string | undefined {
 }
 
 /**
- * @param symbol The symbol to check.
- * @param flagsToCheck The composition of one or more `ts.SymbolFlags`.
- */
-export function isSymbolFlagSet(
-  symbol: ts.Symbol,
-  flagsToCheck: number | ts.SymbolFlags,
-): boolean {
-  return isFlagSet(symbol.flags, flagsToCheck);
-}
-
-/**
  * Checks if the given type is either an array/tuple type, or a union made up solely of array/tuple
  * types.
  *
@@ -76,48 +85,18 @@ export function isTypeArrayTupleTypeOrUnionOfArrayTupleTypes(
   type: ts.Type,
   checker: ts.TypeChecker,
 ): boolean {
-  for (const t of unionTypeParts(type)) {
-    if (!checker.isArrayType(t) && !checker.isTupleType(t)) {
-      return false;
-    }
-  }
-
-  return true;
-}
-
-export function isAny(type: ts.Type): boolean {
-  return isTypeFlagSet(type, ts.TypeFlags.Any);
-}
-
-export function isVoid(type: ts.Type): boolean {
-  return isTypeFlagSet(type, ts.TypeFlags.Void);
-}
-
-/** Returns all types of a union type or an array containing `type` itself if it's no union type. */
-export function unionTypeParts(type: ts.Type): readonly ts.Type[] {
-  return isUnion(type) ? type.types : [type];
-}
-
-function isUnion(type: ts.Type): type is ts.UnionType {
-  // We cannot use the `isTypeFlagSet` function here, since that decomposes unions.
-  return isFlagSet(type.flags, ts.TypeFlags.Union);
+  return unionConstituents(type).every(
+    (t) => checker.isArrayType(t) || checker.isTupleType(t),
+  );
 }
 
 /**
- * Note that if the type is a union, this function will decompose it into the parts and get the
- * flags of every union constituent.
- *
- * @param type The type to check.
- * @param flagsToCheck The composition of one or more `ts.TypeFlags`.
+ * Unlike the `isTypeFlagSet` function from `ts-api-utils`, this checks the flags of every union
+ * constituent and accepts a composition of more than one flag.
  */
-export function isTypeFlagSet(
+export function isTypeFlagSetInUnion(
   type: ts.Type,
   flagsToCheck: number | ts.TypeFlags,
 ): boolean {
-  const flags = getTypeFlags(type);
-  return isFlagSet(flags, flagsToCheck);
-}
-
-export function isFlagSet(flags: number, flag: number): boolean {
-  return (flags & flag) !== 0;
+  return unionConstituents(type).some((t) => (t.flags & flagsToCheck) !== 0);
 }

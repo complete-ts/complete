@@ -1,5 +1,6 @@
 import { ESLintUtils } from "@typescript-eslint/utils";
-import { getTypeName, unionTypeParts } from "../typeUtils.js";
+import { unionConstituents } from "ts-api-utils";
+import { getTypeName } from "../typeUtils.js";
 import { createRule, getParentFunction } from "../utils.js";
 
 export type Options = [];
@@ -23,7 +24,6 @@ export const strictUndefinedFunctions = createRule<Options, MessageIds>({
   },
   create(context) {
     const parserServices = ESLintUtils.getParserServices(context);
-    const checker = parserServices.program.getTypeChecker();
 
     return {
       ReturnStatement(node) {
@@ -36,12 +36,11 @@ export const strictUndefinedFunctions = createRule<Options, MessageIds>({
           return;
         }
 
-        const tsNode = parserServices.esTreeNodeToTSNodeMap.get(parentFunction);
-        const type = checker.getTypeAtLocation(tsNode);
+        const type = parserServices.getTypeAtLocation(parentFunction);
         const signatures = type.getCallSignatures();
         for (const signature of signatures) {
           const returnType = signature.getReturnType();
-          for (const t of unionTypeParts(returnType)) {
+          for (const t of unionConstituents(returnType)) {
             const typeName = getTypeName(t);
             if (typeName === "undefined") {
               context.report({

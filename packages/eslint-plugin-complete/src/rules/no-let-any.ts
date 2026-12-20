@@ -1,5 +1,5 @@
 import { ESLintUtils } from "@typescript-eslint/utils";
-import { isAny } from "../typeUtils.js";
+import { isIntrinsicAnyType } from "ts-api-utils";
 import { createRule } from "../utils.js";
 
 export const noLetAny = createRule({
@@ -19,7 +19,6 @@ export const noLetAny = createRule({
   },
   create(context) {
     const parserServices = ESLintUtils.getParserServices(context);
-    const checker = parserServices.program.getTypeChecker();
 
     return {
       VariableDeclaration(node) {
@@ -28,16 +27,9 @@ export const noLetAny = createRule({
         }
 
         for (const declaration of node.declarations) {
-          const tsNode = parserServices.esTreeNodeToTSNodeMap.get(declaration);
+          const type = parserServices.getTypeAtLocation(declaration.id);
 
-          /**
-           * We have to use `leftTSNode.name` instead of `leftTSNode` to avoid run-time errors
-           * because the `typeChecker.getTypeAtLocation` method expects a `ts.BindingName` instead
-           * of a `ts.VariableDeclaration`: https://github.com/microsoft/TypeScript/issues/48878
-           */
-          const type = checker.getTypeAtLocation(tsNode.name);
-
-          if (isAny(type)) {
+          if (isIntrinsicAnyType(type)) {
             context.report({
               node,
               messageId: "noType",

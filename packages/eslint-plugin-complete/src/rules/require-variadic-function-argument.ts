@@ -1,6 +1,7 @@
 import type { TSESTree } from "@typescript-eslint/utils";
 import { AST_NODE_TYPES, ESLintUtils } from "@typescript-eslint/utils";
 import ts from "typescript";
+import { getSignatureDeclaration } from "../typeUtils.js";
 import { createRule } from "../utils.js";
 
 export type Options = [];
@@ -49,11 +50,8 @@ export const requireVariadicFunctionArgument = createRule<Options, MessageIds>({
           return;
         }
 
-        const declaration = signature.getDeclaration();
+        const declaration = getSignatureDeclaration(signature);
         if (
-          // The `getDeclaration` method actually returns `ts.SignatureDeclaration | undefined`, not
-          // `ts.SignatureDeclaration`.
-          // eslint-disable-next-line @typescript-eslint/no-unnecessary-condition
           declaration === undefined
           || isHardCodedException(node)
           || hasJSDocExceptionTag(checker, declaration)

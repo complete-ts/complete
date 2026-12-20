@@ -1,3 +1,29 @@
+import type { JSONSchema } from "@typescript-eslint/utils";
+
+/**
+ * Matches the Airbnb style guide, which is the most popular JavaScript style guide in the world.
+ */
+export const MAX_LENGTH = 100;
+
+export type MaxLengthOptions = [
+  {
+    readonly maxLength: number;
+  },
+];
+
+export const MAX_LENGTH_SCHEMA = [
+  {
+    additionalProperties: false,
+    properties: {
+      maxLength: {
+        type: "number",
+        description: "Maximum number of characters for a line.",
+      },
+    },
+    type: "object",
+  },
+] as const satisfies readonly JSONSchema.JSONSchema4[];
+
 /**
  * From: https://www.w3schools.com/js/js_reserved.asp
  *

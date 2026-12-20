@@ -16,55 +16,44 @@ export const jsdocCodeBlockLanguage = createRule({
       noLanguage: "You must specify a language for the code block.",
     },
   },
+  create: (context) => ({
+    Program() {
+      for (const comment of getJSDocComments(context.sourceCode)) {
+        const text = getTextFromJSDocComment(comment.value);
+        const lines = text.split("\n");
 
-  /**
-   * We need to write the rule in such a way that it operates on the entire source code instead of
-   * individual AST nodes:
-   * https://stackoverflow.com/questions/47429792/is-it-possible-to-get-comments-as-nodes-in-the-ast-using-the-typescript-compiler
-   */
-  create(context) {
-    const comments = context.sourceCode.getAllComments();
+        // We only want to match the opening backticks of a code block.
+        let insideCodeBlock = false;
+        for (const [i, line] of lines.entries()) {
+          if (line.includes("```")) {
+            insideCodeBlock = !insideCodeBlock;
+          }
 
-    // We only look at `/**` style comments.
-    const jsDocComments = getJSDocComments(comments);
+          // Ignore the second "```" that closes a code block.
+          if (!insideCodeBlock || !line.endsWith("```")) {
+            continue;
+          }
 
-    for (const comment of jsDocComments) {
-      const text = getTextFromJSDocComment(comment.value);
-      const lines = text.split("\n");
+          const nextLine = comment.loc.start.line + i + 1;
 
-      // We only want to match the opening backticks of a code block.
-      let insideCodeBlock = false;
-      for (const [i, line] of lines.entries()) {
-        if (line.includes("```")) {
-          insideCodeBlock = !insideCodeBlock;
+          const start = {
+            line: nextLine,
+            column: line.indexOf("```") + " * ".length,
+          };
+          const end = {
+            line: nextLine + 1,
+            column: 0,
+          };
+
+          context.report({
+            loc: {
+              start,
+              end,
+            },
+            messageId: "noLanguage",
+          });
         }
-
-        // Ignore the second "```" that closes a code block.
-        if (!insideCodeBlock || !line.endsWith("```")) {
-          continue;
-        }
-
-        const nextLine = comment.loc.start.line + i + 1;
-
-        const start = {
-          line: nextLine,
-          column: line.indexOf("```") + " * ".length,
-        };
-        const end = {
-          line: nextLine + 1,
-          column: 0,
-        };
-
-        context.report({
-          loc: {
-            start,
-            end,
-          },
-          messageId: "noLanguage",
-        });
       }
-    }
-
-    return {};
-  },
+    },
+  }),
 });

@@ -1,7 +1,7 @@
 import type { TSESTree } from "@typescript-eslint/utils";
 import { AST_NODE_TYPES, ESLintUtils } from "@typescript-eslint/utils";
+import { isTypeFlagSet } from "ts-api-utils";
 import ts from "typescript";
-import { isFlagSet } from "../typeUtils.js";
 import { createRule } from "../utils.js";
 
 export const noStringLength0 = createRule({
@@ -22,7 +22,6 @@ export const noStringLength0 = createRule({
   },
   create(context) {
     const parserServices = ESLintUtils.getParserServices(context);
-    const checker = parserServices.program.getTypeChecker();
 
     function isStringLength(
       node: TSESTree.PrivateIdentifier | TSESTree.Expression,
@@ -35,12 +34,9 @@ export const noStringLength0 = createRule({
         return false;
       }
 
-      const tsNode = parserServices.esTreeNodeToTSNodeMap.get(node.object);
-      const type = checker.getTypeAtLocation(tsNode);
+      const type = parserServices.getTypeAtLocation(node.object);
 
-      // We don't use `isTypeFlagSet` because we don't want to iterate through any unions; we only
-      // want to match exactly `string`.
-      return isFlagSet(type.flags, ts.TypeFlags.String);
+      return isTypeFlagSet(type, ts.TypeFlags.String);
     }
 
     return {

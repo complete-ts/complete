@@ -1,4 +1,4 @@
-import type { TSESTree } from "@typescript-eslint/types";
+import type { TSESTree } from "@typescript-eslint/utils";
 import { AST_NODE_TYPES } from "@typescript-eslint/utils";
 import { isFirstLetterCapitalized } from "../completeCommon.js";
 import { createRule } from "../utils.js";
@@ -9,16 +9,6 @@ export type MessageIds = "noConstAssertion";
 const ARRAY_OR_OBJECT_EXPRESSION_TYPES: ReadonlySet<AST_NODE_TYPES> = new Set([
   AST_NODE_TYPES.ArrayExpression,
   AST_NODE_TYPES.ObjectExpression,
-  AST_NODE_TYPES.TSSatisfiesExpression,
-]);
-
-const AUTO_FIX_TYPE_BLACKLIST: ReadonlySet<AST_NODE_TYPES> = new Set([
-  // If the variable is already being casted to something with "as", then don't apply any fix to
-  // avoid stomping on the existing code.
-  AST_NODE_TYPES.TSAsExpression,
-
-  // The `satisfies` keyword will mess up the auto-fixer, because "as const" will be placed after
-  // the satisfies part.
   AST_NODE_TYPES.TSSatisfiesExpression,
 ]);
 
@@ -54,12 +44,12 @@ export const requireCapitalConstAssertions = createRule<Options, MessageIds>({
           continue;
         }
 
-        // Do nothing if this is not an object or array expression.
         const { init } = declaration;
         if (
           init === null
           || !ARRAY_OR_OBJECT_EXPRESSION_TYPES.has(init.type)
-          || hasConstAssertion(init)
+          || (init.type === AST_NODE_TYPES.TSSatisfiesExpression
+            && hasConstAssertion(init))
         ) {
           continue;
         }
@@ -68,9 +58,8 @@ export const requireCapitalConstAssertions = createRule<Options, MessageIds>({
           loc: node.loc,
           messageId: "noConstAssertion",
           fix: (fixer) =>
-            // If this variable is not being assigned to anything, then there is nothing we can fix.
-            init.type === AST_NODE_TYPES.TSAsExpression
-            || AUTO_FIX_TYPE_BLACKLIST.has(init.type)
+            // Inserting "as const" after a `satisfies` expression would put it in the wrong place.
+            init.type === AST_NODE_TYPES.TSSatisfiesExpression
               ? // eslint-disable-next-line unicorn/no-null
                 null
               : fixer.insertTextAfter(init, " as const"),
@@ -80,43 +69,17 @@ export const requireCapitalConstAssertions = createRule<Options, MessageIds>({
   }),
 });
 
-function hasConstAssertion(init: TSESTree.Expression): boolean {
-  switch (init.type) {
-    case AST_NODE_TYPES.TSAsExpression: {
-      return hasConstAssertionWithoutSatisfies(init);
-    }
-
-    case AST_NODE_TYPES.TSSatisfiesExpression: {
-      return hasConstAssertionWithSatisfies(init);
-    }
-
-    default: {
-      return false;
-    }
-  }
-}
-
-function hasConstAssertionWithoutSatisfies(
-  init: TSESTree.TSAsExpression,
-): boolean {
-  const { typeAnnotation } = init;
-  if (typeAnnotation.type !== AST_NODE_TYPES.TSTypeReference) {
+/** The "as const" part is nested within the `TSSatisfiesExpression` node as another expression. */
+function hasConstAssertion(init: TSESTree.TSSatisfiesExpression): boolean {
+  const { expression } = init;
+  if (expression.type !== AST_NODE_TYPES.TSAsExpression) {
     return false;
   }
 
-  const { typeName } = typeAnnotation;
+  const { typeAnnotation } = expression;
   return (
-    typeName.type === AST_NODE_TYPES.Identifier && typeName.name === "const"
-  );
-}
-
-/** The "as const" part is nested within the `TSSatisfiesExpression` node as another expression. */
-function hasConstAssertionWithSatisfies(
-  init: TSESTree.TSSatisfiesExpression,
-): boolean {
-  const { expression } = init;
-  return (
-    expression.type === AST_NODE_TYPES.TSAsExpression
-    && hasConstAssertionWithoutSatisfies(expression)
+    typeAnnotation.type === AST_NODE_TYPES.TSTypeReference
+    && typeAnnotation.typeName.type === AST_NODE_TYPES.Identifier
+    && typeAnnotation.typeName.name === "const"
   );
 }

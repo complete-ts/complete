@@ -1,7 +1,7 @@
 import type { TSESTree } from "@typescript-eslint/utils";
 import { AST_NODE_TYPES, ESLintUtils } from "@typescript-eslint/utils";
+import { isTypeFlagSet, unionConstituents } from "ts-api-utils";
 import ts from "typescript";
-import { isFlagSet, unionTypeParts } from "../typeUtils.js";
 import { createRule } from "../utils.js";
 
 const USELESS_OPERATORS_WITH_ZERO: ReadonlySet<string> = new Set([
@@ -49,14 +49,10 @@ export const noUnnecessaryAssignment = createRule<Options, MessageIds>({
   },
   create(context) {
     const parserServices = ESLintUtils.getParserServices(context);
-    const checker = parserServices.program.getTypeChecker();
 
     function nodeHasFlagSet(node: TSESTree.Node, flag: ts.TypeFlags): boolean {
-      const tsNode = parserServices.esTreeNodeToTSNodeMap.get(node);
-      const type = checker.getTypeAtLocation(tsNode);
-
-      // We cannot use `isTypeFlagSet` because we do not want to penetrate unions.
-      return isFlagSet(type.flags, flag);
+      const type = parserServices.getTypeAtLocation(node);
+      return isTypeFlagSet(type, flag);
     }
 
     function isBoolean(node: TSESTree.Node): boolean {
@@ -79,91 +75,57 @@ export const noUnnecessaryAssignment = createRule<Options, MessageIds>({
       return nodeHasFlagSet(node, ts.TypeFlags.Undefined);
     }
 
-    function isTrue(node: TSESTree.Expression): boolean {
-      // Checking for the literal value is fast, so we do that first.
-      if (node.type === AST_NODE_TYPES.Literal && node.value === true) {
-        return true;
-      }
-
-      const tsNode = parserServices.esTreeNodeToTSNodeMap.get(node);
-      const type = checker.getTypeAtLocation(tsNode);
-      return "intrinsicName" in type && type.intrinsicName === "true";
-    }
-
-    function isFalse(node: TSESTree.Expression): boolean {
-      // Checking for the literal value is fast, so we do that first.
-      if (node.type === AST_NODE_TYPES.Literal && node.value === false) {
-        return true;
-      }
-
-      const tsNode = parserServices.esTreeNodeToTSNodeMap.get(node);
-      const type = checker.getTypeAtLocation(tsNode);
-      return "intrinsicName" in type && type.intrinsicName === "false";
-    }
-
-    function isZero(
-      node: TSESTree.PrivateIdentifier | TSESTree.Expression,
+    function isBooleanValue(
+      node: TSESTree.Expression,
+      value: boolean,
     ): boolean {
       // Checking for the literal value is fast, so we do that first.
-      if (isLiteralZero(node)) {
+      if (node.type === AST_NODE_TYPES.Literal && node.value === value) {
         return true;
       }
 
-      const tsNode = parserServices.esTreeNodeToTSNodeMap.get(node);
-      const type = checker.getTypeAtLocation(tsNode);
-      return "value" in type && type.value === 0;
+      const type = parserServices.getTypeAtLocation(node);
+      return "intrinsicName" in type && type.intrinsicName === String(value);
     }
 
-    function isEmptyString(
-      node: TSESTree.PrivateIdentifier | TSESTree.Expression,
+    function isNumberOrStringValue(
+      node: TSESTree.Expression,
+      value: number | string,
     ): boolean {
       // Checking for the literal value is fast, so we do that first.
-      if (isLiteralEmptyString(node)) {
+      if (node.type === AST_NODE_TYPES.Literal && node.value === value) {
         return true;
       }
 
-      const tsNode = parserServices.esTreeNodeToTSNodeMap.get(node);
-      const type = checker.getTypeAtLocation(tsNode);
-      return "value" in type && type.value === "";
+      const type = parserServices.getTypeAtLocation(node);
+      return "value" in type && type.value === value;
     }
 
-    function hasNullAndNotUndefined(node: TSESTree.Expression): boolean {
-      if (isNull(node)) {
+    /**
+     * Checks whether the type includes `includedFlag` and none of its parts have `excludedFlag`.
+     */
+    function hasFlagAndNotOtherFlag(
+      node: TSESTree.Expression,
+      includedFlag: ts.TypeFlags,
+      excludedFlag: ts.TypeFlags,
+    ): boolean {
+      if (nodeHasFlagSet(node, includedFlag)) {
         return true;
       }
 
-      const tsNode = parserServices.esTreeNodeToTSNodeMap.get(node);
-      const type = checker.getTypeAtLocation(tsNode);
-      const types = unionTypeParts(type);
+      const types = unionConstituents(parserServices.getTypeAtLocation(node));
       return (
-        types.some((t) => isFlagSet(t.flags, ts.TypeFlags.Null))
-        && types.every((t) => !isFlagSet(t.flags, ts.TypeFlags.Undefined))
-      );
-    }
-
-    function hasUndefinedAndNotNull(node: TSESTree.Expression): boolean {
-      if (isUndefined(node)) {
-        return true;
-      }
-
-      const tsNode = parserServices.esTreeNodeToTSNodeMap.get(node);
-      const type = checker.getTypeAtLocation(tsNode);
-      const types = unionTypeParts(type);
-      return (
-        types.some((t) => isFlagSet(t.flags, ts.TypeFlags.Undefined))
-        && types.every((t) => !isFlagSet(t.flags, ts.TypeFlags.Null))
+        types.some((t) => isTypeFlagSet(t, includedFlag))
+        && types.every((t) => !isTypeFlagSet(t, excludedFlag))
       );
     }
 
     function checkEqualSign(node: TSESTree.AssignmentExpression) {
-      const leftTSNode = parserServices.esTreeNodeToTSNodeMap.get(node.left);
-      const rightTSNode = parserServices.esTreeNodeToTSNodeMap.get(node.right);
+      const leftType = parserServices.getTypeAtLocation(node.left);
+      const rightType = parserServices.getTypeAtLocation(node.right);
 
-      const leftType = checker.getTypeAtLocation(leftTSNode);
-      const rightType = checker.getTypeAtLocation(rightTSNode);
-
-      const isLeftLiteral = isFlagSet(leftType.flags, ts.TypeFlags.Literal);
-      const isRightLiteral = isFlagSet(rightType.flags, ts.TypeFlags.Literal);
+      const isLeftLiteral = isTypeFlagSet(leftType, ts.TypeFlags.Literal);
+      const isRightLiteral = isTypeFlagSet(rightType, ts.TypeFlags.Literal);
 
       if (isLeftLiteral && isRightLiteral && leftType === rightType) {
         context.report({
@@ -241,7 +203,7 @@ export const noUnnecessaryAssignment = createRule<Options, MessageIds>({
         if (
           node.operator === "||"
           && isBoolean(node.left)
-          && isFalse(node.right)
+          && isBooleanValue(node.right, false)
         ) {
           context.report({
             loc: node.loc,
@@ -255,7 +217,7 @@ export const noUnnecessaryAssignment = createRule<Options, MessageIds>({
         if (
           node.operator === "&&"
           && isBoolean(node.left)
-          && isTrue(node.right)
+          && isBooleanValue(node.right, true)
         ) {
           context.report({
             loc: node.loc,
@@ -269,7 +231,7 @@ export const noUnnecessaryAssignment = createRule<Options, MessageIds>({
         if (
           node.operator === "||"
           && isNumber(node.left)
-          && isZero(node.right)
+          && isNumberOrStringValue(node.right, 0)
         ) {
           context.report({
             loc: node.loc,
@@ -283,7 +245,7 @@ export const noUnnecessaryAssignment = createRule<Options, MessageIds>({
         if (
           node.operator === "||"
           && isString(node.left)
-          && isEmptyString(node.right)
+          && isNumberOrStringValue(node.right, "")
         ) {
           context.report({
             loc: node.loc,
@@ -296,7 +258,11 @@ export const noUnnecessaryAssignment = createRule<Options, MessageIds>({
 
         if (
           node.operator === "??"
-          && hasNullAndNotUndefined(node.left)
+          && hasFlagAndNotOtherFlag(
+            node.left,
+            ts.TypeFlags.Null,
+            ts.TypeFlags.Undefined,
+          )
           && isNull(node.right)
         ) {
           context.report({
@@ -310,7 +276,11 @@ export const noUnnecessaryAssignment = createRule<Options, MessageIds>({
 
         if (
           node.operator === "??"
-          && hasUndefinedAndNotNull(node.left)
+          && hasFlagAndNotOtherFlag(
+            node.left,
+            ts.TypeFlags.Undefined,
+            ts.TypeFlags.Null,
+          )
           && isUndefined(node.right)
         ) {
           context.report({

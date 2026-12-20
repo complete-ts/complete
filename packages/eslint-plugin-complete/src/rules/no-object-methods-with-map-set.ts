@@ -55,7 +55,6 @@ export const noObjectMethodsWithMapSet = createRule<Options, MessageIds>({
   },
   create(context) {
     const parserServices = ESLintUtils.getParserServices(context);
-    const checker = parserServices.program.getTypeChecker();
 
     return {
       /** When a function or method is called. */
@@ -91,8 +90,7 @@ export const noObjectMethodsWithMapSet = createRule<Options, MessageIds>({
           return;
         }
 
-        const tsNode = parserServices.esTreeNodeToTSNodeMap.get(firstArgument);
-        const type = checker.getTypeAtLocation(tsNode);
+        const type = parserServices.getTypeAtLocation(firstArgument);
 
         const typeName = getTypeName(type);
         if (typeName === undefined || !PROBLEM_TYPES.has(typeName)) {

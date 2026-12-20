@@ -31,304 +31,304 @@ export function formatText(
   // First, replace any whitespace that is not a newline or a space with a space (like e.g., tabs).
   text = text.replaceAll(/[^\S\n ]+/gv, " ");
 
-  let formattedText = "";
-  let formattedLine = "";
-  let insideList: List | undefined;
-  let insideCodeBlock = false;
-  let insideExampleTagBlock = false;
-  let encounteredJSDocTags = false;
-
+  const state = new FormatState(maxLength);
   const lines = text.split("\n");
   for (const [i, line] of lines.entries()) {
-    // Gather information about this line.
-    const lineIsBlank = line.trim() === "";
-    const hasCodeBlock = line.includes("```");
-    const previousLineInsideCodeBlock = insideCodeBlock;
-    if (hasCodeBlock) {
-      insideCodeBlock = !insideCodeBlock;
+    formatLine(state, line, lines[i - 1], lines[i + 1], shouldParseJSDocTags);
+  }
+
+  state.appendLineToText();
+
+  return state.formattedText;
+}
+
+class FormatState {
+  formattedText = "";
+  formattedLine = "";
+  insideList: List | undefined;
+  insideCodeBlock = false;
+  insideExampleTagBlock = false;
+  encounteredJSDocTags = false;
+  readonly maxLength: number;
+
+  constructor(maxLength: number) {
+    this.maxLength = maxLength;
+  }
+
+  /** Appends the partial line that we were building, if any. */
+  appendLineToText(): void {
+    if (this.formattedLine === "") {
+      return;
     }
 
-    const previousLineInsideExampleTagBlock = insideExampleTagBlock;
-    if (shouldParseJSDocTags) {
-      const hasExampleTag = line.includes("@example");
-      if (hasExampleTag) {
-        insideExampleTagBlock = true;
-      } else if (insideExampleTagBlock && line.trimStart().startsWith("@")) {
-        insideExampleTagBlock = false;
-      }
+    if (this.formattedText !== "") {
+      this.formattedText += "\n";
     }
+    this.formattedText += this.formattedLine;
+    this.formattedLine = "";
+  }
+}
 
-    const lineHasURL = hasURL(line);
-    const hasExample = startsWithExample(line);
-    const separatorLine = isSeparatorLine(line);
-    const specialComment = isSpecialComment(line);
-    const enumBlockLabel = isEnumBlockLabel(line);
-    const beginsWithPipe = line.trimStart().startsWith("|");
+function formatLine(
+  state: FormatState,
+  line: string,
+  previousLine: string | undefined,
+  nextLine: string | undefined,
+  shouldParseJSDocTags: boolean,
+) {
+  // Gather information about this line.
+  const lineIsBlank = line.trim() === "";
+  const hasCodeBlock = line.includes("```");
+  const previousLineInsideCodeBlock = state.insideCodeBlock;
+  if (hasCodeBlock) {
+    state.insideCodeBlock = !state.insideCodeBlock;
+  }
 
-    // Gather information about the previous line.
-    const previousLine = lines[i - 1];
-    const previousLineWasBlank =
-      previousLine === undefined || previousLine.trim() === "";
-    const previousLineHasCodeBlock =
-      previousLine !== undefined && previousLine.includes("```");
-    const previousLineHadURL =
-      previousLine !== undefined && hasURL(previousLine);
-    const previousLineEndedInColon =
-      previousLine !== undefined && previousLine.trimEnd().endsWith(":");
-    const previousLineWasSeparatorLine =
-      previousLine !== undefined && isSeparatorLine(previousLine);
-    const previousLineWasEnumBlockLabel =
-      previousLine !== undefined && isEnumBlockLabel(previousLine);
-
-    const nextLine = lines[i + 1];
-    const nextLineIsJSDocTag =
-      nextLine !== undefined && nextLine.trimStart().startsWith("@");
-
-    // Handle blank lines.
-    if (lineIsBlank) {
-      // If we are between JSDoc tags, skip this blank line entirely.
-      if (
-        encounteredJSDocTags
-        && nextLineIsJSDocTag
-        && insideList !== undefined
-        && insideList.kind === ListKind.JSDocTag
-      ) {
-        continue;
-      }
-
-      // Append the partial line that we were building, if any.
-      [formattedLine, formattedText] = appendLineToText(
-        formattedLine,
-        formattedText,
-      );
-
-      // Append the blank line, but ignore multiple blank lines in a row (unless we are inside of a
-      // code block).
-      const lastCharacter = formattedText.at(-1);
-      if (
-        insideCodeBlock
-        || (lastCharacter !== undefined && lastCharacter !== "\n")
-      ) {
-        formattedText += "\n";
-      }
-
-      insideList = undefined;
-      continue;
-    }
-
-    // Handle code blocks. This case is simple because we need to exactly preserve the text.
-    if (
-      hasCodeBlock
-      || previousLineHasCodeBlock
-      || insideCodeBlock
-      || insideExampleTagBlock
+  const previousLineInsideExampleTagBlock = state.insideExampleTagBlock;
+  if (shouldParseJSDocTags) {
+    const hasExampleTag = line.includes("@example");
+    if (hasExampleTag) {
+      state.insideExampleTagBlock = true;
+    } else if (
+      state.insideExampleTagBlock
+      && line.trimStart().startsWith("@")
     ) {
-      // Append the partial line that we were building, if any.
-      [formattedLine, formattedText] = appendLineToText(
-        formattedLine,
-        formattedText,
-      );
-
-      // Enforce newlines before the beginning of code blocks. (But not inside of an example code
-      // block, because there should not be newlines between tags.)
-      if (
-        hasCodeBlock
-        && !previousLineInsideCodeBlock
-        && !previousLineWasBlank
-        && !insideExampleTagBlock
-      ) {
-        formattedText += "\n";
-      }
-
-      // Copy the line exactly.
-      formattedLine += line;
-
-      // Enforce newlines after the end of code blocks. (But not inside of an example code block,
-      // because there should not be newlines between tags.)
-      const nextLineIsBlank = nextLine === undefined || nextLine.trim() === "";
-      if (
-        hasCodeBlock
-        && previousLineInsideCodeBlock
-        && !nextLineIsBlank
-        && !insideExampleTagBlock
-      ) {
-        // Append the partial line that we were building, if any.
-        [formattedLine, formattedText] = appendLineToText(
-          formattedLine,
-          formattedText,
-        );
-
-        formattedText += "\n";
-      }
-
-      insideList = undefined;
-      continue;
-    }
-
-    // Handle lines that begin with a pipe, which indicate a Markdown table. This case is simple
-    // because we need to exactly preserve the text.
-    if (beginsWithPipe) {
-      // Append the partial line that we were building, if any.
-      [formattedLine, formattedText] = appendLineToText(
-        formattedLine,
-        formattedText,
-      );
-
-      // Copy the line exactly.
-      formattedLine += line;
-
-      continue;
-    }
-
-    // Handle special comments.
-    if (specialComment) {
-      // Append the partial line that we were building, if any.
-      [formattedLine, formattedText] = appendLineToText(
-        formattedLine,
-        formattedText,
-      );
-
-      // Copy the line exactly.
-      formattedLine += line;
-
-      [formattedLine, formattedText] = appendLineToText(
-        formattedLine,
-        formattedText,
-      );
-
-      continue;
-    }
-
-    // Handle lists. (JSDoc tags also count as lists.)
-    const list = getAdjustedList(
-      line,
-      previousLineWasBlank,
-      previousLineEndedInColon,
-      insideList,
-    );
-    if (reachedNewList(insideList, list)) {
-      // Keep track that we have begun a list (or a new sub-list).
-      insideList = list;
-    }
-
-    // Lists and some other specific text elements indicate that we should always insert a new line,
-    // even if the text has no wrapped to the end of the ruler yet.
-    if (
-      list !== undefined
-      || lineHasURL
-      || previousLineHadURL
-      || previousLineEndedInColon
-      || hasExample
-      || separatorLine
-      || previousLineWasSeparatorLine
-      || enumBlockLabel
-      || previousLineWasEnumBlockLabel
-    ) {
-      // Append the partial line that we were building, if any.
-      [formattedLine, formattedText] = appendLineToText(
-        formattedLine,
-        formattedText,
-      );
-    }
-
-    // Keep track of when we first encounter JSDoc tags. (JSDoc comments can be thought of as having
-    // an "description" or "introductory" section at the top, and then a list of JSDoc tags at the
-    // bottom.)
-    if (
-      shouldParseJSDocTags
-      && !encounteredJSDocTags
-      && list !== undefined
-      && list.kind === ListKind.JSDocTag
-    ) {
-      encounteredJSDocTags = true;
-
-      // Enforce a newline between a JSDoc description (i.e., introductory text) and the first JSDoc
-      // tag.
-      if (
-        !previousLineWasBlank
-        && !previousLineInsideExampleTagBlock
-        && !stringContainsOnlyWhitespace(formattedText)
-      ) {
-        // Append the partial line that we were building, if any.
-        [formattedLine, formattedText] = appendLineToText(
-          formattedLine,
-          formattedText,
-        );
-
-        formattedText += "\n";
-      }
-    }
-
-    // Preserve leading whitespace for continuation lines (e.g., URLs after colons).
-    const leadingWhitespace = /^\s*/v.exec(line)?.[0] ?? "";
-    const shouldPreserveIndentation =
-      previousLineEndedInColon && leadingWhitespace !== "";
-
-    const words = getWordsFromLine(line);
-
-    for (const [wordIndex, word] of words.entries()) {
-      // Words can be blank strings in certain cases. For example: "dog cat"
-      if (word === "") {
-        continue;
-      }
-
-      // Handle splitting to a new line.
-      const splitToNewLine = shouldSplitToNewLine(
-        formattedLine,
-        word,
-        maxLength,
-      );
-      if (splitToNewLine) {
-        // Append the partial line that we were building, if any.
-        [formattedLine, formattedText] = appendLineToText(
-          formattedLine,
-          formattedText,
-        );
-
-        // Overflowed lists should be indented so that the list items can be more easily
-        // distinguished.
-        if (insideList !== undefined) {
-          // It is possible for JSDoc comments to have really long variable names, which would make
-          // the indent be really big. Thus, we arbitrarily hard-cap the effective marker size at a
-          // third of the width of the remaining space.
-          const amountOfSpacesToWorkWith =
-            maxLength - insideList.numLeadingSpaces;
-          const thirdOfRemainingSpace = Math.floor(
-            amountOfSpacesToWorkWith / 3,
-          );
-          const effectiveMarkerSize = Math.min(
-            insideList.markerSize,
-            thirdOfRemainingSpace,
-          );
-
-          // We subtract one since we will add an extra space below when adding the first word.
-          const numSpacesToAdd =
-            insideList.numLeadingSpaces + effectiveMarkerSize - 1;
-          formattedLine += " ".repeat(numSpacesToAdd);
-        }
-      }
-
-      // Add the word. (`numLeadingSpaces` will be set if this is a line with a sub-bullet point.)
-      const atBeginningOfLine = formattedLine === "";
-      const numLeadingSpaces = list === undefined ? 0 : list.numLeadingSpaces;
-      const leadingSpaces = " ".repeat(numLeadingSpaces);
-      const preservedIndentation =
-        shouldPreserveIndentation && wordIndex === 0 ? leadingWhitespace : "";
-      const textToAdd = atBeginningOfLine
-        ? `${leadingSpaces}${preservedIndentation}${word}`
-        : ` ${word}`;
-      formattedLine += textToAdd;
+      state.insideExampleTagBlock = false;
     }
   }
 
-  // Append the partial line that we were building, if any.
-  // eslint-disable-next-line no-useless-assignment
-  [formattedLine, formattedText] = appendLineToText(
-    formattedLine,
-    formattedText,
+  if (lineIsBlank) {
+    formatBlankLine(state, nextLine);
+    return;
+  }
+
+  // Gather information about the previous line.
+  const previousLineWasBlank =
+    previousLine === undefined || previousLine.trim() === "";
+  const previousLineHasCodeBlock =
+    previousLine !== undefined && previousLine.includes("```");
+
+  // Handle code blocks. This case is simple because we need to exactly preserve the text.
+  if (
+    hasCodeBlock
+    || previousLineHasCodeBlock
+    || state.insideCodeBlock
+    || state.insideExampleTagBlock
+  ) {
+    formatCodeBlockLine(
+      state,
+      line,
+      nextLine,
+      hasCodeBlock,
+      previousLineInsideCodeBlock,
+      previousLineWasBlank,
+    );
+    return;
+  }
+
+  // Handle lines that begin with a pipe, which indicate a Markdown table. This case is simple
+  // because we need to exactly preserve the text.
+  if (line.trimStart().startsWith("|")) {
+    state.appendLineToText();
+    state.formattedLine += line;
+    return;
+  }
+
+  // Handle special comments.
+  if (isSpecialComment(line)) {
+    state.appendLineToText();
+    state.formattedLine += line;
+    state.appendLineToText();
+    return;
+  }
+
+  // Handle lists. (JSDoc tags also count as lists.)
+  const previousLineEndedInColon =
+    previousLine !== undefined && previousLine.trimEnd().endsWith(":");
+  const list = getAdjustedList(
+    line,
+    previousLineWasBlank,
+    previousLineEndedInColon,
+    state.insideList,
+  );
+  if (reachedNewList(state.insideList, list)) {
+    // Keep track that we have begun a list (or a new sub-list).
+    state.insideList = list;
+  }
+
+  // Lists and some other specific text elements indicate that we should always insert a new line,
+  // even if the text has no wrapped to the end of the ruler yet.
+  if (
+    previousLineEndedInColon
+    || list !== undefined
+    || hasURL(line)
+    || (previousLine !== undefined && hasURL(previousLine))
+    || startsWithExample(line)
+    || isSeparatorLine(line)
+    || (previousLine !== undefined && isSeparatorLine(previousLine))
+    || isEnumBlockLabel(line)
+    || (previousLine !== undefined && isEnumBlockLabel(previousLine))
+  ) {
+    state.appendLineToText();
+  }
+
+  // Keep track of when we first encounter JSDoc tags. (JSDoc comments can be thought of as having
+  // an "description" or "introductory" section at the top, and then a list of JSDoc tags at the
+  // bottom.)
+  if (
+    shouldParseJSDocTags
+    && list !== undefined
+    && !state.encounteredJSDocTags
+    && list.kind === ListKind.JSDocTag
+  ) {
+    state.encounteredJSDocTags = true;
+
+    // Enforce a newline between a JSDoc description (i.e., introductory text) and the first JSDoc
+    // tag.
+    if (
+      !previousLineWasBlank
+      && !previousLineInsideExampleTagBlock
+      && !stringContainsOnlyWhitespace(state.formattedText)
+    ) {
+      state.appendLineToText();
+      state.formattedText += "\n";
+    }
+  }
+
+  appendWords(state, line, list, previousLineEndedInColon);
+}
+
+function formatBlankLine(state: FormatState, nextLine: string | undefined) {
+  const nextLineIsJSDocTag =
+    nextLine !== undefined && nextLine.trimStart().startsWith("@");
+
+  // If we are between JSDoc tags, skip this blank line entirely.
+  if (
+    nextLineIsJSDocTag
+    && state.encounteredJSDocTags
+    && state.insideList !== undefined
+    && state.insideList.kind === ListKind.JSDocTag
+  ) {
+    return;
+  }
+
+  state.appendLineToText();
+
+  // Append the blank line, but ignore multiple blank lines in a row (unless we are inside of a code
+  // block).
+  const lastCharacter = state.formattedText.at(-1);
+  if (
+    state.insideCodeBlock
+    || (lastCharacter !== undefined && lastCharacter !== "\n")
+  ) {
+    state.formattedText += "\n";
+  }
+
+  state.insideList = undefined;
+}
+
+function formatCodeBlockLine(
+  state: FormatState,
+  line: string,
+  nextLine: string | undefined,
+  hasCodeBlock: boolean,
+  previousLineInsideCodeBlock: boolean,
+  previousLineWasBlank: boolean,
+) {
+  state.appendLineToText();
+
+  // Enforce newlines before the beginning of code blocks. (But not inside of an example code block,
+  // because there should not be newlines between tags.)
+  if (
+    hasCodeBlock
+    && !previousLineInsideCodeBlock
+    && !previousLineWasBlank
+    && !state.insideExampleTagBlock
+  ) {
+    state.formattedText += "\n";
+  }
+
+  // Copy the line exactly.
+  state.formattedLine += line;
+
+  // Enforce newlines after the end of code blocks. (But not inside of an example code block,
+  // because there should not be newlines between tags.)
+  const nextLineIsBlank = nextLine === undefined || nextLine.trim() === "";
+  if (
+    hasCodeBlock
+    && previousLineInsideCodeBlock
+    && !nextLineIsBlank
+    && !state.insideExampleTagBlock
+  ) {
+    state.appendLineToText();
+    state.formattedText += "\n";
+  }
+
+  state.insideList = undefined;
+}
+
+function appendWords(
+  state: FormatState,
+  line: string,
+  list: List | undefined,
+  previousLineEndedInColon: boolean,
+) {
+  // Preserve leading whitespace for continuation lines (e.g., URLs after colons).
+  const leadingWhitespace = /^\s*/v.exec(line)?.[0] ?? "";
+  const shouldPreserveIndentation =
+    previousLineEndedInColon && leadingWhitespace !== "";
+
+  const words = getWordsFromLine(line);
+
+  for (const [wordIndex, word] of words.entries()) {
+    // Words can be blank strings in certain cases. For example: "dog cat"
+    if (word === "") {
+      continue;
+    }
+
+    if (shouldSplitToNewLine(state.formattedLine, word, state.maxLength)) {
+      state.appendLineToText();
+      state.formattedLine += getOverflowedListIndent(
+        state.insideList,
+        state.maxLength,
+      );
+    }
+
+    // Add the word. (`numLeadingSpaces` will be set if this is a line with a sub-bullet point.)
+    const atBeginningOfLine = state.formattedLine === "";
+    const numLeadingSpaces = list === undefined ? 0 : list.numLeadingSpaces;
+    const leadingSpaces = " ".repeat(numLeadingSpaces);
+    const preservedIndentation =
+      shouldPreserveIndentation && wordIndex === 0 ? leadingWhitespace : "";
+    const textToAdd = atBeginningOfLine
+      ? `${leadingSpaces}${preservedIndentation}${word}`
+      : ` ${word}`;
+    state.formattedLine += textToAdd;
+  }
+}
+
+/** Overflowed lists should be indented so that the list items can be more easily distinguished. */
+function getOverflowedListIndent(
+  insideList: List | undefined,
+  maxLength: number,
+): string {
+  if (insideList === undefined) {
+    return "";
+  }
+
+  // It is possible for JSDoc comments to have really long variable names, which would make the
+  // indent be really big. Thus, we arbitrarily hard-cap the effective marker size at a third of the
+  // width of the remaining space.
+  const amountOfSpacesToWorkWith = maxLength - insideList.numLeadingSpaces;
+  const thirdOfRemainingSpace = Math.floor(amountOfSpacesToWorkWith / 3);
+  const effectiveMarkerSize = Math.min(
+    insideList.markerSize,
+    thirdOfRemainingSpace,
   );
 
-  return formattedText;
+  // We subtract one since we will add an extra space when adding the first word.
+  const numSpacesToAdd = insideList.numLeadingSpaces + effectiveMarkerSize - 1;
+  return " ".repeat(numSpacesToAdd);
 }
 
 /**
@@ -348,21 +348,6 @@ function shouldSplitToNewLine(
   const textToAdd = atBeginningOfLine ? word : ` ${word}`;
   const lineLengthIfAdded = formattedLine.length + textToAdd.length;
   return lineLengthIfAdded > effectiveLength && !atBeginningOfLine;
-}
-
-function appendLineToText(
-  formattedLine: string,
-  formattedText: string,
-): [formattedLine: string, formattedText: string] {
-  if (formattedLine !== "") {
-    if (formattedText !== "") {
-      formattedText += "\n";
-    }
-    formattedText += formattedLine;
-    formattedLine = "";
-  }
-
-  return [formattedLine, formattedText];
 }
 
 function startsWithExample(text: string): boolean {

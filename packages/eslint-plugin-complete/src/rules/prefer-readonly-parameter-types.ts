@@ -6,10 +6,10 @@ import {
   readonlynessOptionsDefaults,
   readonlynessOptionsSchema,
 } from "@typescript-eslint/type-utils";
-import type { TSESTree } from "@typescript-eslint/types";
-import { AST_NODE_TYPES } from "@typescript-eslint/utils";
-import { getParserServices } from "@typescript-eslint/utils/eslint-utils";
-import { getTypeName, unionTypeParts } from "../typeUtils.js";
+import type { TSESTree } from "@typescript-eslint/utils";
+import { AST_NODE_TYPES, ESLintUtils } from "@typescript-eslint/utils";
+import { unionConstituents } from "ts-api-utils";
+import { getMutableCollectionKind, getTypeName } from "../typeUtils.js";
 import { createRule } from "../utils.js";
 
 type Options = [
@@ -90,7 +90,7 @@ export const preferReadonlyParameterTypes = createRule<Options, MessageIds>({
       },
     ],
   ) {
-    const services = getParserServices(context);
+    const services = ESLintUtils.getParserServices(context);
     const allowedTypes: TypeOrValueSpecifier[] = [
       ...(allow ?? []),
       "ReadonlyMap",
@@ -166,21 +166,19 @@ export const preferReadonlyParameterTypes = createRule<Options, MessageIds>({
 
           let shouldReport: boolean;
           if (onlyRecordsArraysMapsSet === true) {
-            const typeNames = unionTypeParts(type).map((t) => getTypeName(t));
-            const hasOnlyBasicDataStructures = typeNames.every(
-              (typeName) =>
-                typeName === "Array"
-                || typeName === "Map"
-                || typeName === "Set"
-                || typeName === "Record",
+            const types = unionConstituents(type);
+            const hasMutableCollection = types.some(
+              (t) => getMutableCollectionKind(t) !== undefined,
+            );
+            const hasOnlyBasicDataStructures = types.every(
+              (t) =>
+                getMutableCollectionKind(t) !== undefined
+                || getTypeName(t) === "Record",
             );
             if (!hasOnlyBasicDataStructures) {
               continue;
             }
 
-            const hasMutableCollection = typeNames.some(
-              (typeName) => typeName !== "Record",
-            );
             shouldReport = hasMutableCollection || !isReadonly();
           } else {
             shouldReport = !isReadonly();

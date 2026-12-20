@@ -1,13 +1,20 @@
 import { AST_NODE_TYPES, ESLintUtils } from "@typescript-eslint/utils";
 import ts from "typescript";
 import { isFirstLetterCapitalized } from "../completeCommon.js";
-import { getTypeName } from "../typeUtils.js";
+import type { MutableCollectionKind } from "../typeUtils.js";
+import { getMutableCollectionKind, getTypeName } from "../typeUtils.js";
 import { createRule } from "../utils.js";
 
 export type Options = [];
 
 export type MessageIds =
   "readOnlyArray" | "readOnlyMap" | "readOnlyObject" | "readOnlySet";
+
+const MESSAGE_IDS = {
+  array: "readOnlyArray",
+  map: "readOnlyMap",
+  set: "readOnlySet",
+} as const satisfies Record<MutableCollectionKind, MessageIds>;
 
 export const requireCapitalReadOnly = createRule<Options, MessageIds>({
   name: "require-capital-read-only",
@@ -33,7 +40,6 @@ export const requireCapitalReadOnly = createRule<Options, MessageIds>({
   },
   create(context) {
     const parserServices = ESLintUtils.getParserServices(context);
-    const checker = parserServices.program.getTypeChecker();
 
     return {
       VariableDeclaration(node) {
@@ -52,8 +58,7 @@ export const requireCapitalReadOnly = createRule<Options, MessageIds>({
             continue;
           }
 
-          const tsNode = parserServices.esTreeNodeToTSNodeMap.get(declaration);
-          const type = checker.getTypeAtLocation(tsNode);
+          const type = parserServices.getTypeAtLocation(declaration);
 
           const messageId = getErrorMessageId(type);
           if (messageId === undefined) {
@@ -61,7 +66,7 @@ export const requireCapitalReadOnly = createRule<Options, MessageIds>({
           }
 
           context.report({
-            loc: node.loc,
+            node: declaration,
             messageId,
           });
         }
@@ -80,18 +85,10 @@ function getErrorMessageId(type: ts.Type): MessageIds | undefined {
     return "readOnlyObject";
   }
 
-  // This would be "ReadonlyMap" if it was the read-only version.
-  if (typeName === "Map") {
-    return "readOnlyMap";
-  }
-
-  // This would be "ReadonlySet" if it was the read-only version.
-  if (typeName === "Set") {
-    return "readOnlySet";
-  }
-
-  // This would be "ReadonlyArray" if it was the read-only version.
-  return typeName === "Array" ? "readOnlyArray" : undefined;
+  const mutableCollectionKind = getMutableCollectionKind(type);
+  return mutableCollectionKind === undefined
+    ? undefined
+    : MESSAGE_IDS[mutableCollectionKind];
 }
 
 function isReadOnlyObject(type: ts.Type): boolean {

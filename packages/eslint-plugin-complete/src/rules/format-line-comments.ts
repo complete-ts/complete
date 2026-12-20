@@ -1,5 +1,6 @@
 import type { TSESTree } from "@typescript-eslint/utils";
-import { assertDefined } from "../completeCommon.js";
+import type { MaxLengthOptions } from "../constants.js";
+import { MAX_LENGTH, MAX_LENGTH_SCHEMA } from "../constants.js";
 import { formatText } from "../format.js";
 import {
   allCommentsInBlockAreCommentedOutArrayElements,
@@ -10,16 +11,10 @@ import {
   areStringsEqualExcludingTrailingSpaces,
   createRule,
 } from "../utils.js";
-import { MAX_LENGTH } from "./format-jsdoc-comments.js";
 
 const SLASH_SLASH = "//";
-const DEBUG = false as boolean;
 
-export type Options = [
-  {
-    maxLength: number;
-  },
-];
+export type Options = MaxLengthOptions;
 
 export type MessageIds = "incorrectlyFormatted";
 
@@ -34,107 +29,71 @@ export const formatLineComments = createRule<Options, MessageIds>({
       requiresTypeChecking: false,
     },
     fixable: "whitespace",
-    schema: [
-      {
-        type: "object",
-        properties: {
-          maxLength: {
-            type: "number",
-            description: "Maximum number of characters for a line.",
-          },
-        },
-        additionalProperties: false,
-      },
-    ],
+    schema: MAX_LENGTH_SCHEMA,
     defaultOptions: [{ maxLength: MAX_LENGTH }],
     messages: {
       incorrectlyFormatted: "Comment is not formatted correctly.",
     },
   },
+  create: (context, [{ maxLength }]) => ({
+    Program() {
+      const leadingLineComments = getLeadingLineComments(context.sourceCode);
+      const commentBlocks = getCommentBlocks(leadingLineComments);
 
-  /**
-   * We need to write the rule in such a way that it operates on the entire source code instead of
-   * individual AST nodes:
-   * https://stackoverflow.com/questions/47429792/is-it-possible-to-get-comments-as-nodes-in-the-ast-using-the-typescript-compiler
-   */
-  create(context, [options]) {
-    const { maxLength } = options;
+      for (const commentBlock of commentBlocks) {
+        const { firstComment, lastComment } = commentBlock;
 
-    const { sourceCode } = context;
-    const comments = sourceCode.getAllComments();
+        // Commented out array elements are whitelisted.
+        if (allCommentsInBlockAreCommentedOutArrayElements(commentBlock)) {
+          continue;
+        }
 
-    // We only look at `//` style comments on their own line.
-    const leadingLineComments = getLeadingLineComments(sourceCode, comments);
+        const leftWhitespaceLength = firstComment.loc.start.column;
+        const leftWhitespace = " ".repeat(leftWhitespaceLength);
 
-    // Sort the comments by blocks.
-    const commentBlocks = getCommentBlocks(leadingLineComments);
+        const originalText = getTextFromComments(
+          commentBlock.originalComments,
+          leftWhitespace,
+        );
 
-    for (const commentBlock of commentBlocks) {
-      const firstComment = commentBlock.originalComments.at(0);
-      assertDefined(firstComment, "Failed to get the first comment.");
+        const effectiveMaxLength =
+          maxLength - leftWhitespaceLength - "// ".length;
+        const formattedTextRaw = formatText(
+          commentBlock.mergedText,
+          effectiveMaxLength,
+          false,
+        );
+        const formattedText = convertTextToLeadingLineComments(
+          formattedTextRaw,
+          leftWhitespace,
+        );
 
-      const lastComment = commentBlock.originalComments.at(-1);
-      assertDefined(lastComment, "Failed to get the last comment.");
+        if (
+          !areStringsEqualExcludingTrailingSpaces(originalText, formattedText)
+        ) {
+          context.report({
+            loc: {
+              start: firstComment.loc.start,
+              end: lastComment.loc.end,
+            },
+            messageId: "incorrectlyFormatted",
+            fix: (fixer) => {
+              const [firstCommentStart, _firstCommentEnd] = firstComment.range;
+              const [_lastCommentStart, lastCommentEnd] = lastComment.range;
+              const firstCommentBeginningOfLine =
+                firstCommentStart - firstComment.loc.start.column;
+              const range = [
+                firstCommentBeginningOfLine,
+                lastCommentEnd,
+              ] as const;
 
-      // Commented out array elements are whitelisted.
-      if (allCommentsInBlockAreCommentedOutArrayElements(commentBlock)) {
-        continue;
+              return fixer.replaceTextRange(range, formattedText);
+            },
+          });
+        }
       }
-
-      const leftWhitespaceLength = firstComment.loc.start.column;
-      const leftWhitespace = " ".repeat(leftWhitespaceLength);
-
-      const originalText = getTextFromComments(
-        commentBlock.originalComments,
-        leftWhitespace,
-      );
-
-      const effectiveMaxLength =
-        maxLength - leftWhitespaceLength - "// ".length;
-      const formattedTextRaw = formatText(
-        commentBlock.mergedText,
-        effectiveMaxLength,
-        false,
-      );
-      const formattedText = convertTextToLeadingLineComments(
-        formattedTextRaw,
-        leftWhitespace,
-      );
-
-      if (DEBUG && originalText !== formattedText) {
-        console.log("originalText:");
-        console.log(originalText);
-        console.log("formattedText:");
-        console.log(formattedText);
-      }
-
-      if (
-        !areStringsEqualExcludingTrailingSpaces(originalText, formattedText)
-      ) {
-        context.report({
-          loc: {
-            start: firstComment.loc.start,
-            end: lastComment.loc.end,
-          },
-          messageId: "incorrectlyFormatted",
-          fix: (fixer) => {
-            const [firstCommentStart, _firstCommentEnd] = firstComment.range;
-            const [_lastCommentStart, lastCommentEnd] = lastComment.range;
-            const firstCommentBeginningOfLine =
-              firstCommentStart - firstComment.loc.start.column;
-            const range = [
-              firstCommentBeginningOfLine,
-              lastCommentEnd,
-            ] as const;
-
-            return fixer.replaceTextRange(range, formattedText);
-          },
-        });
-      }
-    }
-
-    return {};
-  },
+    },
+  }),
 });
 
 /**

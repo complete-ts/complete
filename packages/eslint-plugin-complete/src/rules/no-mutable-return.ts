@@ -1,11 +1,18 @@
 import type { TSESTree } from "@typescript-eslint/utils";
 import { ESLintUtils } from "@typescript-eslint/utils";
-import type ts from "typescript";
-import { getRealType, getTypeName, unionTypeParts } from "../typeUtils.js";
+import { unionConstituents } from "ts-api-utils";
+import type { MutableCollectionKind } from "../typeUtils.js";
+import { getMutableCollectionKind, getRealType } from "../typeUtils.js";
 import { createRule } from "../utils.js";
 
 type Options = [];
 type MessageIds = "mutableArray" | "mutableMap" | "mutableSet";
+
+const MESSAGE_IDS = {
+  array: "mutableArray",
+  map: "mutableMap",
+  set: "mutableSet",
+} as const satisfies Record<MutableCollectionKind, MessageIds>;
 
 export const noMutableReturn = createRule<Options, MessageIds>({
   name: "no-mutable-return",
@@ -29,24 +36,22 @@ export const noMutableReturn = createRule<Options, MessageIds>({
   },
   create(context) {
     const parserServices = ESLintUtils.getParserServices(context);
-    const checker = parserServices.program.getTypeChecker();
 
     function checkReturnType(
       node: TSESTree.FunctionDeclaration | TSESTree.FunctionExpression,
     ) {
-      const tsNode = parserServices.esTreeNodeToTSNodeMap.get(node);
-      const type = checker.getTypeAtLocation(tsNode);
+      const type = parserServices.getTypeAtLocation(node);
       const signatures = type.getCallSignatures();
       for (const signature of signatures) {
         const returnType = signature.getReturnType();
         const realReturnType = getRealType(parserServices.program, returnType);
 
-        for (const t of unionTypeParts(realReturnType)) {
-          const messageId = getErrorMessageId(t);
-          if (messageId !== undefined) {
+        for (const t of unionConstituents(realReturnType)) {
+          const mutableCollectionKind = getMutableCollectionKind(t);
+          if (mutableCollectionKind !== undefined) {
             context.report({
               loc: getLoc(node),
-              messageId,
+              messageId: MESSAGE_IDS[mutableCollectionKind],
             });
           }
         }
@@ -62,31 +67,13 @@ export const noMutableReturn = createRule<Options, MessageIds>({
   },
 });
 
-function getErrorMessageId(type: ts.Type): MessageIds | undefined {
-  const typeName = getTypeName(type);
-  if (typeName === undefined) {
-    return undefined;
-  }
-
-  // This would be "ReadonlyMap" if it was the read-only version.
-  if (typeName === "Map") {
-    return "mutableMap";
-  }
-
-  // This would be "ReadonlySet" if it was the read-only version.
-  if (typeName === "Set") {
-    return "mutableSet";
-  }
-
-  // This would be "ReadonlyArray" if it was the read-only version.
-  return typeName === "Array" ? "mutableArray" : undefined;
-}
-
-/** If that does not exist, If that does not exist, target the entire function. */
+/**
+ * Targets the return type of the function. If that does not exist, targets the name of the
+ * function. If that does not exist, targets the entire function.
+ */
 function getLoc(
   node: TSESTree.FunctionDeclaration | TSESTree.FunctionExpression,
 ): TSESTree.SourceLocation {
-  // First, target the function return type.
   const { returnType } = node;
   if (returnType !== undefined) {
     // The return type location starts at the colon instead of at the type, which looks strange.
@@ -100,11 +87,9 @@ function getLoc(
     };
   }
 
-  // Second, target the function name.
   if (node.id !== null) {
     return node.id.loc;
   }
 
-  // Fall back to highlighting the whole function.
   return node.loc;
 }

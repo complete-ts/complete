@@ -1,16 +1,13 @@
 import {
-  getTypeName,
+  getTypeName as getTypeNameWithChecker,
   isTypeReferenceType,
 } from "@typescript-eslint/type-utils";
 import type { TSESTree } from "@typescript-eslint/utils";
 import { ESLintUtils } from "@typescript-eslint/utils";
+import { isSymbolFlagSet, unionConstituents } from "ts-api-utils";
 import ts from "typescript";
-import {
-  isSymbolFlagSet,
-  isTypeFlagSet,
-  unionTypeParts,
-} from "../typeUtils.js";
-import { createRule } from "../utils.js";
+import { getSignatureDeclaration, isTypeFlagSetInUnion } from "../typeUtils.js";
+import { createRule, getOrdinalSuffix } from "../utils.js";
 
 const ALLOWED_TYPES_FOR_ANY_ENUM_ARGUMENT =
   ts.TypeFlags.Any
@@ -66,12 +63,9 @@ export const strictEnums = createRule<Options, MessageIds>({
       }
 
       const { valueDeclaration } = symbol;
-      if (valueDeclaration === undefined) {
-        return type;
-      }
-
-      const parentType = getTypeFromTSNode(valueDeclaration.parent);
-      return parentType;
+      return valueDeclaration === undefined
+        ? type
+        : checker.getTypeAtLocation(valueDeclaration.parent);
     }
 
     /**
@@ -90,7 +84,7 @@ export const strictEnums = createRule<Options, MessageIds>({
        * - Fruit --> [Fruit]
        * - Fruit | Vegetable --> [Fruit, Vegetable]
        */
-      const subtypes = unionTypeParts(type);
+      const subtypes = unionConstituents(type);
 
       /**
        * Next, we must resolve generic types with constraints. For example:
@@ -111,15 +105,6 @@ export const strictEnums = createRule<Options, MessageIds>({
       return new Set(baseEnumSubTypes);
     }
 
-    function getTypeFromNode(node: TSESTree.Node): ts.Type {
-      const tsNode = parserServices.esTreeNodeToTSNodeMap.get(node);
-      return getTypeFromTSNode(tsNode);
-    }
-
-    function getTypeFromTSNode(tsNode: ts.Node): ts.Type {
-      return checker.getTypeAtLocation(tsNode);
-    }
-
     function hasEnumTypes(type: ts.Type): boolean {
       const enumTypes = getEnumTypes(type);
       return enumTypes.size > 0;
@@ -138,10 +123,7 @@ export const strictEnums = createRule<Options, MessageIds>({
         return;
       }
 
-      const declaration = signature.getDeclaration();
-      // The `getDeclaration` method actually returns `ts.SignatureDeclaration | undefined`, not
-      // `ts.SignatureDeclaration`.
-      // eslint-disable-next-line @typescript-eslint/no-unnecessary-condition
+      const declaration = getSignatureDeclaration(signature);
       if (declaration === undefined) {
         return;
       }
@@ -159,7 +141,7 @@ export const strictEnums = createRule<Options, MessageIds>({
        * to the types of the "real" function parameters.
        */
       for (const [i, argument] of node.arguments.entries()) {
-        const argumentType = getTypeFromNode(argument);
+        const argumentType = parserServices.getTypeAtLocation(argument);
         let parameterType = signature.getTypeParameterAtPosition(i);
 
         /**
@@ -182,8 +164,9 @@ export const strictEnums = createRule<Options, MessageIds>({
         if (!firstParamIsThis) {
           const parameter = declaration.parameters[i];
           if (parameter !== undefined) {
-            const parameterTSNode = getTypeFromTSNode(parameter);
-            const constraint = parameterTSNode.getConstraint();
+            const constraint = checker
+              .getTypeAtLocation(parameter)
+              .getConstraint();
             if (constraint !== undefined) {
               parameterType = constraint;
             }
@@ -204,8 +187,8 @@ export const strictEnums = createRule<Options, MessageIds>({
             messageId: "mismatchedFunctionArgument",
             data: {
               ordinal: getOrdinalSuffix(i + 1), // e.g., 0 --> 1st
-              type1: getTypeName(checker, argumentType),
-              type2: getTypeName(checker, parameterType),
+              type1: getTypeNameWithChecker(checker, argumentType),
+              type2: getTypeNameWithChecker(checker, parameterType),
             },
           });
         }
@@ -228,14 +211,9 @@ export const strictEnums = createRule<Options, MessageIds>({
         const leftTypeArguments = checker.getTypeArguments(leftType);
         const rightTypeArguments = checker.getTypeArguments(rightType);
 
-        // eslint-disable-next-line unicorn/no-for-loop
-        for (let i = 0; i < leftTypeArguments.length; i++) {
-          const leftTypeArgument = leftTypeArguments[i];
+        for (const [i, leftTypeArgument] of leftTypeArguments.entries()) {
           const rightTypeArgument = rightTypeArguments[i];
-          if (
-            leftTypeArgument === undefined
-            || rightTypeArgument === undefined
-          ) {
+          if (rightTypeArgument === undefined) {
             continue;
           }
 
@@ -282,7 +260,7 @@ export const strictEnums = createRule<Options, MessageIds>({
       if (isTypeReferenceType(argumentType)) {
         const argumentTypeArguments = checker.getTypeArguments(argumentType);
 
-        const parameterSubTypes = unionTypeParts(parameterType);
+        const parameterSubTypes = unionConstituents(parameterType);
         for (const parameterSubtype of parameterSubTypes) {
           if (!isTypeReferenceType(parameterSubtype)) {
             continue;
@@ -290,14 +268,12 @@ export const strictEnums = createRule<Options, MessageIds>({
           const parameterTypeArguments =
             checker.getTypeArguments(parameterSubtype);
 
-          // eslint-disable-next-line unicorn/no-for-loop
-          for (let i = 0; i < argumentTypeArguments.length; i++) {
-            const argumentTypeArgument = argumentTypeArguments[i];
+          for (const [
+            i,
+            argumentTypeArgument,
+          ] of argumentTypeArguments.entries()) {
             const parameterTypeArgument = parameterTypeArguments[i];
-            if (
-              argumentTypeArgument === undefined
-              || parameterTypeArgument === undefined
-            ) {
+            if (parameterTypeArgument === undefined) {
               continue;
             }
 
@@ -338,10 +314,13 @@ export const strictEnums = createRule<Options, MessageIds>({
        * useNumber(Fruit.Apple);
        * ```
        */
-      const parameterSubtypes = unionTypeParts(parameterType);
+      const parameterSubtypes = unionConstituents(parameterType);
       for (const parameterSubtype of parameterSubtypes) {
         if (
-          isTypeFlagSet(parameterSubtype, ALLOWED_TYPES_FOR_ANY_ENUM_ARGUMENT)
+          isTypeFlagSetInUnion(
+            parameterSubtype,
+            ALLOWED_TYPES_FOR_ANY_ENUM_ARGUMENT,
+          )
         ) {
           return false;
         }
@@ -357,7 +336,7 @@ export const strictEnums = createRule<Options, MessageIds>({
        * useFruit(fruit)
        * ```
        */
-      const argumentSubTypes = unionTypeParts(argumentType);
+      const argumentSubTypes = unionConstituents(argumentType);
       for (const argumentSubtype of argumentSubTypes) {
         if (
           argumentSubtype.isLiteral()
@@ -390,8 +369,8 @@ export const strictEnums = createRule<Options, MessageIds>({
        * ```
        */
       return (
-        !setHasAnyElementFromSet(argumentSubTypesSet, parameterSubTypesSet)
-        && !setHasAnyElementFromSet(argumentEnumTypes, parameterEnumTypes)
+        argumentSubTypesSet.isDisjointFrom(parameterSubTypesSet)
+        && argumentEnumTypes.isDisjointFrom(parameterEnumTypes)
       );
     }
 
@@ -402,16 +381,16 @@ export const strictEnums = createRule<Options, MessageIds>({
     return {
       /** When something is assigned to a variable. */
       AssignmentExpression(node): void {
-        const leftType = getTypeFromNode(node.left);
-        const rightType = getTypeFromNode(node.right);
+        const leftType = parserServices.getTypeAtLocation(node.left);
+        const rightType = parserServices.getTypeAtLocation(node.right);
 
         if (isAssigningNonEnumValueToEnumVariable(leftType, rightType)) {
           context.report({
             node,
             messageId: "mismatchedAssignment",
             data: {
-              assignmentType: getTypeName(checker, rightType),
-              declaredType: getTypeName(checker, leftType),
+              assignmentType: getTypeNameWithChecker(checker, rightType),
+              declaredType: getTypeNameWithChecker(checker, leftType),
             },
           });
         }
@@ -426,7 +405,7 @@ export const strictEnums = createRule<Options, MessageIds>({
 
       /** When a unary operator is invoked. */
       UpdateExpression(node): void {
-        const argumentType = getTypeFromNode(node.argument);
+        const argumentType = parserServices.getTypeAtLocation(node.argument);
 
         /**
          * Disallow using enums with unary operators, like the following:
@@ -462,28 +441,16 @@ export const strictEnums = createRule<Options, MessageIds>({
           return;
         }
 
-        const leftTSNode = parserServices.esTreeNodeToTSNodeMap.get(node);
-        const rightNode = leftTSNode.initializer;
-        if (rightNode === undefined) {
-          return;
-        }
-
-        /**
-         * We have to use `leftTSNode.name` instead of `leftTSNode` to avoid run-time errors because
-         * the `checker.getTypeAtLocation` method expects a `ts.BindingName` instead of a
-         * `ts.VariableDeclaration`.
-         * https://github.com/microsoft/TypeScript/issues/48878
-         */
-        const leftType = getTypeFromTSNode(leftTSNode.name);
-        const rightType = getTypeFromTSNode(rightNode);
+        const leftType = parserServices.getTypeAtLocation(node.id);
+        const rightType = parserServices.getTypeAtLocation(node.init);
 
         if (isAssigningNonEnumValueToEnumVariable(leftType, rightType)) {
           context.report({
             node,
             messageId: "mismatchedAssignment",
             data: {
-              assignmentType: getTypeName(checker, rightType),
-              declaredType: getTypeName(checker, leftType),
+              assignmentType: getTypeNameWithChecker(checker, rightType),
+              declaredType: getTypeNameWithChecker(checker, leftType),
             },
           });
         }
@@ -492,32 +459,16 @@ export const strictEnums = createRule<Options, MessageIds>({
   },
 });
 
-/**
- * From:
- * https://stackoverflow.com/questions/13627308/add-st-nd-rd-and-th-ordinal-suffix-to-a-number
- */
-function getOrdinalSuffix(i: number): string {
-  const j = i % 10;
-  const k = i % 100;
-  if (j === 1 && k !== 11) {
-    return `${i}st`;
-  }
-  if (j === 2 && k !== 12) {
-    return `${i}nd`;
-  }
-  return j === 3 && k !== 13 ? `${i}rd` : `${i}th`;
-}
-
 function isEnum(type: ts.Type): boolean {
   /** The "EnumLiteral" flag will be set on both enum base types and enum members/values. */
-  return isTypeFlagSet(type, ts.TypeFlags.EnumLiteral);
+  return isTypeFlagSetInUnion(type, ts.TypeFlags.EnumLiteral);
 }
 
 function isNullOrUndefinedOrAnyOrUnknownOrNever(
   ...types: readonly ts.Type[]
 ): boolean {
   return types.some((type) =>
-    isTypeFlagSet(
+    isTypeFlagSetInUnion(
       type,
       ts.TypeFlags.Null
         | ts.TypeFlags.Undefined
@@ -526,17 +477,4 @@ function isNullOrUndefinedOrAnyOrUnknownOrNever(
         | ts.TypeFlags.Never,
     ),
   );
-}
-
-function setHasAnyElementFromSet<T>(
-  set1: ReadonlySet<T>,
-  set2: ReadonlySet<T>,
-): boolean {
-  for (const value of set2) {
-    if (set1.has(value)) {
-      return true;
-    }
-  }
-
-  return false;
 }

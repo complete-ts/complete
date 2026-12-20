@@ -31,7 +31,6 @@ export const strictArrayMethods = createRule({
   },
   create(context) {
     const parserServices = ESLintUtils.getParserServices(context);
-    const checker = parserServices.program.getTypeChecker();
 
     function isArrayMethodInvocationWithBooleanFunction(
       node: TSESTree.CallExpression,
@@ -41,8 +40,7 @@ export const strictArrayMethods = createRule({
         return false;
       }
 
-      const tsNode = parserServices.esTreeNodeToTSNodeMap.get(callee.object);
-      const type = checker.getTypeAtLocation(tsNode);
+      const type = parserServices.getTypeAtLocation(callee.object);
 
       const typeName = getTypeName(type);
       if (typeName !== "Array" && typeName !== "ReadonlyArray") {
@@ -66,8 +64,7 @@ export const strictArrayMethods = createRule({
         return false;
       }
 
-      const tsNode = parserServices.esTreeNodeToTSNodeMap.get(argument);
-      const type = checker.getTypeAtLocation(tsNode);
+      const type = parserServices.getTypeAtLocation(argument);
       const callSignatures = type.getCallSignatures();
       if (callSignatures.length === 0) {
         return false;
