@@ -46,7 +46,7 @@
     },
     "packages/complete-common": {
       "name": "complete-common",
-      "version": "2.32.0",
+      "version": "3.0.0",
       "devDependencies": {
         "@types/node": "catalog:",
         "complete-node": "workspace:*",
