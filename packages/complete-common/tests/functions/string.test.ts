@@ -217,20 +217,32 @@ describe("trimSuffix", () => {
 });
 
 describe("normalizeString", () => {
+  const ZERO_WIDTH_SPACE = "\u{200B}";
+  const NO_BREAK_SPACE = "\u{A0}";
+  const EM_SPACE = "\u{2003}";
+  const LINE_SEPARATOR = "\u{2028}";
+  const PARAGRAPH_SEPARATOR = "\u{2029}";
+
   test("should remove leading and trailing whitespace", () => {
     equal(normalizeString("  foo  "), "foo");
   });
 
   test("should remove non-printable characters", () => {
-    equal(normalizeString("foo\u{200B}bar"), "foobar");
+    equal(normalizeString(`foo${ZERO_WIDTH_SPACE}bar`), "foobar");
   });
 
   test("should normalize spaces", () => {
-    equal(normalizeString("foo\u{A0}bar\u{2003}baz"), "foo bar baz");
+    equal(
+      normalizeString(`foo${NO_BREAK_SPACE}bar${EM_SPACE}baz`),
+      "foo bar baz",
+    );
   });
 
   test("should normalize line and paragraph separators to newlines", () => {
-    equal(normalizeString("foo\u{2028}bar\u{2029}baz"), "foo\nbar\nbaz");
+    equal(
+      normalizeString(`foo${LINE_SEPARATOR}bar${PARAGRAPH_SEPARATOR}baz`),
+      "foo\nbar\nbaz",
+    );
   });
 
   test("should not modify a normal string", () => {

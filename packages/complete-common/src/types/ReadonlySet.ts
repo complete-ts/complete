@@ -1,6 +1,7 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 
 interface ReadonlySetConstructor {
+  // eslint-disable-next-line unicorn/no-null
   new <T = any>(values?: readonly T[] | Iterable<T> | null): ReadonlySet<T>;
   readonly prototype: ReadonlySet<any>;
 }

@@ -45,9 +45,7 @@ export const requireAscii = createRule<Options, MessageIds>({
       Program(node) {
         const text = context.sourceCode.getText();
         const nonAsciiRegex = /\P{ASCII}/gv;
-        let match: RegExpExecArray | null;
-
-        while ((match = nonAsciiRegex.exec(text)) !== null) {
+        for (const match of text.matchAll(nonAsciiRegex)) {
           const character = match[0];
           if (whitelistSet.has(character)) {
             continue;

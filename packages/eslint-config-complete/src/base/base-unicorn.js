@@ -83,6 +83,7 @@ export const baseUnicorn = defineConfig({
 
     "unicorn/no-accessor-recursion": "error",
     "unicorn/no-accidental-bitwise-operator": "error",
+    "unicorn/no-adjacent-block-comments": "error",
     "unicorn/no-anonymous-default-export": "error",
 
     /** Disabled since it is not helpful when using TypeScript. */
@@ -117,6 +118,7 @@ export const baseUnicorn = defineConfig({
     "unicorn/no-break-in-nested-loop": "off",
 
     "unicorn/no-canvas-to-image": "error",
+    "unicorn/no-caught-error-message-rewrite": "error",
     "unicorn/no-chained-comparison": "error",
     "unicorn/no-collection-bracket-access": "error",
 
@@ -189,6 +191,7 @@ export const baseUnicorn = defineConfig({
 
     "unicorn/no-magic-array-flat-depth": "error",
 
+    "unicorn/no-magic-escape-sequences": "error",
     /** Superseded by the `complete/format-line-comments` rule. */
     "unicorn/no-manually-wrapped-comments": "off",
 
@@ -237,6 +240,7 @@ export const baseUnicorn = defineConfig({
     "unicorn/no-top-level-assignment-in-function": "error",
     "unicorn/no-top-level-side-effects": "error",
     "unicorn/no-transition-all": "error",
+    "unicorn/no-two-element-array-literal-loop": "error",
     "unicorn/no-typeof-undefined": "error",
     "unicorn/no-uncalled-method": "error",
     "unicorn/no-undeclared-class-members": "error",
@@ -386,6 +390,7 @@ export const baseUnicorn = defineConfig({
     "unicorn/prefer-location-assign": "error",
     "unicorn/prefer-logical-operator-over-ternary": "error",
     "unicorn/prefer-map-from-entries": "error",
+    "unicorn/prefer-map-get": "error",
     "unicorn/prefer-math-abs": "error",
     "unicorn/prefer-math-constants": "error",
     "unicorn/prefer-math-min-max": "error",
@@ -395,6 +400,7 @@ export const baseUnicorn = defineConfig({
     "unicorn/prefer-modern-dom-apis": "error",
     "unicorn/prefer-modern-math-apis": "error",
     "unicorn/prefer-module": "error",
+    "unicorn/prefer-named-character-references": "error",
     "unicorn/prefer-native-coercion-functions": "error",
     "unicorn/prefer-negative-index": "error",
     "unicorn/prefer-node-protocol": "error",
@@ -440,6 +446,7 @@ export const baseUnicorn = defineConfig({
     "unicorn/prefer-smaller-scope": "error",
     "unicorn/prefer-split-limit": "error",
     "unicorn/prefer-spread": "error",
+    "unicorn/prefer-string-coercion": "error",
     "unicorn/prefer-string-match-all": "error",
     "unicorn/prefer-string-pad-start-end": "error",
     "unicorn/prefer-string-raw": "error",

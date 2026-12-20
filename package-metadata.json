@@ -1,10 +1,6 @@
 {
   "$schema": "https://raw.githubusercontent.com/complete-ts/complete/refs/heads/main/packages/complete-cli/schemas/package-metadata-schema.json",
   "dependencies": {
-    "eslint-plugin-unicorn": {
-      "lock-version": true,
-      "lock-reason": "Version 81 makes \"unicorn/no-null\" report every `null` type, with no option to turn that off, which breaks types that must model `null`."
-    },
     "typescript": {
       "lock-version": true,
       "lock-reason": "TSESLint does not work yet with TypeScript 7."

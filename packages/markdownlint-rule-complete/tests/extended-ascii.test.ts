@@ -2,21 +2,31 @@ import { expect, test } from "bun:test";
 import extendedAscii from "../src/rules/extended-ascii.js";
 import { testMarkdownlintRule } from "./utils.js";
 
+const A_WITH_DIAERESIS = "\u{C4}";
+const C_WITH_CEDILLA = "\u{E7}";
+const GRINNING_FACE_EMOJI = "\u{1F600}";
+const LEFT_DOUBLE_QUOTE = "\u{201C}";
+const RIGHT_DOUBLE_QUOTE = "\u{201D}";
+const EM_DASH = "\u{2014}";
+const CHECK_MARK_EMOJI = "\u{2705}";
+const BOX_UP_AND_RIGHT = "\u{2514}";
+const BOX_VERTICAL_AND_RIGHT = "\u{251C}";
+const BOX_HORIZONTAL = "\u{2500}";
+
 test("plain text", () => {
   const { errors } = testMarkdownlintRule(extendedAscii, "Plain text");
   expect(errors).toHaveLength(0);
 });
 
 test("non-ASCII characters", () => {
-  const input =
-    // cspell:disable-next-line
-    "\u{C4}ccented \u{E7}haracters \u{1F600} \u{201C}smart\u{201D} \u{2014}";
+  // cspell:disable-next-line
+  const input = `${A_WITH_DIAERESIS}ccented ${C_WITH_CEDILLA}haracters ${GRINNING_FACE_EMOJI} ${LEFT_DOUBLE_QUOTE}smart${RIGHT_DOUBLE_QUOTE} ${EM_DASH}`;
   const { errors } = testMarkdownlintRule(extendedAscii, input);
   expect(errors).toHaveLength(6);
 });
 
 test("whitelisted emoji", () => {
-  const input = "Some \u{2705} emoji";
+  const input = `Some ${CHECK_MARK_EMOJI} emoji`;
   const { errors } = testMarkdownlintRule(extendedAscii, input);
   expect(errors).toHaveLength(0);
 });
@@ -25,9 +35,9 @@ test("allows specific characters in code blocks", () => {
   const input = `
 \`\`\`
 foo/
-\u{2514}\u{2500}\u{2500} bar/
-    \u{251C}\u{2500}\u{2500} baz1
-    \u{2514}\u{2500}\u{2500} baz2
+${BOX_UP_AND_RIGHT}${BOX_HORIZONTAL}${BOX_HORIZONTAL} bar/
+    ${BOX_VERTICAL_AND_RIGHT}${BOX_HORIZONTAL}${BOX_HORIZONTAL} baz1
+    ${BOX_UP_AND_RIGHT}${BOX_HORIZONTAL}${BOX_HORIZONTAL} baz2
 \`\`\`
 `;
   const { errors } = testMarkdownlintRule(extendedAscii, input);

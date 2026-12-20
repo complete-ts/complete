@@ -5,7 +5,12 @@ import {
   iterateInlineChildren,
 } from "../utils.js";
 
-const EMOJI_WHITELIST: ReadonlySet<string> = new Set(["\u{2705}", "\u{274C}"]);
+const CHECK_MARK_EMOJI = "\u{2705}";
+const CROSS_MARK_EMOJI = "\u{274C}";
+const EMOJI_WHITELIST: ReadonlySet<string> = new Set([
+  CHECK_MARK_EMOJI,
+  CROSS_MARK_EMOJI,
+]);
 
 /**
  * Based on:

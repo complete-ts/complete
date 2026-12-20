@@ -3,6 +3,7 @@
 interface ReadonlyMapConstructor {
   new (): ReadonlyMap<any, any>;
   new <K, V>(
+    // eslint-disable-next-line unicorn/no-null
     entries?: ReadonlyArray<readonly [K, V]> | Iterable<readonly [K, V]> | null,
   ): ReadonlyMap<K, V>;
   readonly prototype: ReadonlyMap<any, any>;

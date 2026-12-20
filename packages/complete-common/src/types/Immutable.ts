@@ -20,7 +20,7 @@ type ImmutablePrimitive =
   | number
   | string
   | Function // eslint-disable-line @typescript-eslint/no-unsafe-function-type
-  | null
+  | null // eslint-disable-line unicorn/no-null
   | undefined;
 type ImmutableArray<T> = ReadonlyArray<Immutable<T>>;
 type ImmutableMap<K, V> = ReadonlyMap<Immutable<K>, Immutable<V>>;

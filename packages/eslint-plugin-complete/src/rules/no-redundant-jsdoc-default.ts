@@ -8,7 +8,7 @@ const JSDOC_DEFAULT_TAGS: ReadonlySet<string> = new Set([
   "defaultValue",
 ]);
 
-type ComparableDefaultValue = boolean | null | number | string;
+type ComparableDefaultValue = boolean | null | number | string; // eslint-disable-line unicorn/no-null
 
 export const noRedundantJSDocDefault = createRule({
   name: "no-redundant-jsdoc-default",
@@ -119,7 +119,7 @@ function getComparableValue(
 }
 
 function getComparableLiteralValue(
-  value: bigint | boolean | null | number | RegExp | string,
+  value: TSESTree.Literal["value"],
 ): ComparableDefaultValue | undefined {
   return typeof value === "boolean"
     || typeof value === "number"

@@ -235,11 +235,13 @@ export function assertIs<
  */
 export function assertNotNull<T>(
   value: T,
+  // eslint-disable-next-line unicorn/no-null
   ...[msg]: [null] extends [T]
     ? [string]
     : [
         "The assertion is useless because the provided value does not contain null.",
       ]
+  // eslint-disable-next-line unicorn/no-null
 ): asserts value is Exclude<T, null> {
   if (value === null) {
     throw new TypeError(msg);

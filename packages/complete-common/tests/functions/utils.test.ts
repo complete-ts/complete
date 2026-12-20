@@ -1,3 +1,5 @@
+/* eslint-disable unicorn/no-null */
+
 import { deepStrictEqual, strictEqual, throws } from "node:assert/strict";
 import { describe, test } from "node:test";
 import { assertDefined, assertNotNull } from "../../src/functions/assert.js";
@@ -10,7 +12,7 @@ import {
 
 describe("assertsDefined", () => {
   /** We use a value of null since it is the least arbitrary non-undefined value. */
-  const value: unknown = null; // eslint-disable-line unicorn/no-null
+  const value: unknown = null;
 
   // @ts-expect-error Should fail since we are not in a union with undefined.
   assertDefined(value as boolean, "");
@@ -80,7 +82,7 @@ describe("assertsNull", () => {
 
   // eslint-disable-next-line @typescript-eslint/no-unnecessary-type-parameters
   function _genericFunction<T>(_arg: T) {
-    const t = null as T | null; // eslint-disable-line unicorn/no-null
+    const t = null as T | null;
     assertNotNull(t, "");
   }
 });
@@ -371,7 +373,6 @@ describe("parseFloatSafe", () => {
     });
 
     test("null", () => {
-      // eslint-disable-next-line unicorn/no-null
       const result = parseFloatSafe(null as unknown as string);
       strictEqual(result, undefined);
     });
@@ -692,7 +693,6 @@ describe("parseIntSafe", () => {
     });
 
     test("null", () => {
-      // eslint-disable-next-line unicorn/no-null
       const result = parseIntSafe(null as unknown as string);
       strictEqual(result, undefined);
     });

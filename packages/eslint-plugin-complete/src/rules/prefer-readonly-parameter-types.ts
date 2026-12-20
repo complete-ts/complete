@@ -82,7 +82,7 @@ export const preferReadonlyParameterTypes = createRule<Options, MessageIds>({
     context,
     [
       {
-        allow,
+        allow = [],
         checkParameterProperties,
         ignoreInferredTypes,
         treatMethodsAsReadonly,
@@ -92,7 +92,7 @@ export const preferReadonlyParameterTypes = createRule<Options, MessageIds>({
   ) {
     const services = ESLintUtils.getParserServices(context);
     const allowedTypes: TypeOrValueSpecifier[] = [
-      ...(allow ?? []),
+      ...allow,
       "ReadonlyMap",
       "ReadonlySet",
     ];

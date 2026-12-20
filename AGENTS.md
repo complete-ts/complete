@@ -12,6 +12,10 @@
 - Only write code with normal ASCII characters. Never use emojis in your code.
 - Never put pointless comments in your code. You should be writing easy to read
   code, making comments superfluous.
+- Always stay on the latest version of every dependency. When an update breaks
+  something, fix the code or the config so that it works with the new version.
+  Never pin or lock a dependency to an older version (for example, with
+  `package-metadata.json`) to make the failure go away.
 - Once your changes pass all checks, commit and push them automatically, without
   asking first.
 - When making a new lint rule for "eslint-plugin-complete", use the "bun run
