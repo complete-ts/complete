@@ -30,13 +30,17 @@ import {
   TEMPLATES_STATIC_DIR,
 } from "../../constants.js";
 import { initGitRepository } from "../../git.js";
-import type { PackageMetadataDependencyLock } from "../../interfaces/PackageMetadataDependencyLock.js";
+import {
+  createDependencyLock,
+  PACKAGE_METADATA_JSON,
+  PACKAGE_METADATA_SCHEMA_URL,
+} from "../../packageMetadata.js";
 import { promptError, promptLog, promptSpinnerStart } from "../../prompt.js";
 import { LOCKED_DEPENDENCIES } from "./lockedDependencies.js";
 
 export async function createProject(
   projectName: string,
-  authorName: string | undefined,
+  authorName: string,
   projectPath: string,
   shouldCreateNewDir: boolean,
   gitRemoteURL: string | undefined,
@@ -50,7 +54,7 @@ export async function createProject(
   await copyDynamicFiles(projectName, authorName, projectPath);
   await createBunConfig(projectPath);
 
-  // There is no package manager lock files yet, so we have to pass "false" to this function.
+  // There are no package manager lock files yet, so we have to pass "false" to this function.
   const updated = await updatePackageJSONDependencies(projectPath, false, true);
   if (!updated) {
     promptError(
@@ -112,7 +116,7 @@ async function copyTemplateDirectoryWithoutOverwriting(
 /** Copy files that need to have text replaced inside of them. */
 async function copyDynamicFiles(
   projectName: string,
-  authorName: string | undefined,
+  authorName: string,
   projectPath: string,
 ) {
   // `.github/actions/setup/action.yml`
@@ -159,7 +163,7 @@ async function copyDynamicFiles(
 
     const packageJSON = template
       .replaceAll("project-name", projectName)
-      .replaceAll("author-name", authorName ?? "unknown");
+      .replaceAll("author-name", authorName);
 
     const destinationPath = path.join(projectPath, "package.json");
     await writeFile(destinationPath, packageJSON);
@@ -205,21 +209,23 @@ async function revertVersionsInPackageJSON(projectPath: string) {
 }
 
 async function createPackageMetadataJSON(projectPath: string) {
-  const packageMetadata = { devDependencies: {} as Record<string, unknown> };
-  for (const { name, reason } of LOCKED_DEPENDENCIES) {
-    const dependencyLock: PackageMetadataDependencyLock = {
-      "lock-version": true,
-      "lock-reason": reason,
-    };
-    packageMetadata.devDependencies[name] = dependencyLock;
-  }
+  const devDependencies = Object.fromEntries(
+    LOCKED_DEPENDENCIES.map(({ name, reason }) => [
+      name,
+      createDependencyLock(reason),
+    ]),
+  );
+  const packageMetadata = {
+    $schema: PACKAGE_METADATA_SCHEMA_URL,
+    devDependencies,
+  };
   const packageMetadataText = JSON.stringify(packageMetadata);
   const formattedPackageMetadataText = await formatWithPrettier(
     packageMetadataText,
     "json",
     projectPath,
   );
-  const packageMetadataPath = path.join(projectPath, "package-metadata.json");
+  const packageMetadataPath = path.join(projectPath, PACKAGE_METADATA_JSON);
   await writeFile(packageMetadataPath, formattedPackageMetadataText);
 }
 
@@ -253,13 +259,9 @@ async function formatFiles(projectPath: string) {
 }
 
 async function updateCSpellConfigForAuthorName(
-  authorName: string | undefined,
+  authorName: string,
   projectPath: string,
 ) {
-  if (authorName === undefined) {
-    return;
-  }
-
   // Remove the numbers from the author name, if any.
   const words = authorName.split(/\P{Letter}+/v).filter(Boolean);
   if (words.length === 0) {

@@ -6,6 +6,7 @@ import {
   isGitRepositoryLatestCommit,
   moveFileOrDirectory,
 } from "complete-node";
+import os from "node:os";
 import path from "node:path";
 
 const DOCS_REPO_NAME = "complete-ts.github.io";
@@ -14,7 +15,7 @@ const BUILD_DIRECTORY_PATH = path.join(PACKAGE_ROOT, "dist");
 const REPO_ROOT = path.resolve(PACKAGE_ROOT, "..", "..");
 const DOCS_REPO = path.join(REPO_ROOT, DOCS_REPO_NAME);
 const DOCS_REPO_GIT = path.join(DOCS_REPO, ".git");
-const DOCS_REPO_GIT_BACKUP = `/tmp/${DOCS_REPO_NAME}.git`;
+const DOCS_REPO_GIT_BACKUP = path.join(os.tmpdir(), `${DOCS_REPO_NAME}.git`);
 
 // The website repository will be already cloned at this point by the previous GitHub action,
 // including switching to the "gh-pages" branch. See "ci.yml" for more information.

@@ -2,16 +2,12 @@ import chalk from "chalk";
 import { Command, Option } from "clipanion";
 import { ReadonlySet } from "complete-common";
 import {
-  deleteFileOrDirectory,
   diff,
   fatalError,
-  isDirectory,
+  getFilePathsInDirectory,
   isFile,
   readFile,
-  writeFile,
 } from "complete-node";
-import klawSync from "klaw-sync";
-import os from "node:os";
 import path from "node:path";
 import {
   ACTION_YML,
@@ -42,31 +38,21 @@ export class CheckCommand extends Command {
   });
 
   async execute(): Promise<void> {
-    let oneOrMoreErrors = false;
     const ignore = this.ignore ?? "";
     const ignoreFileNames = ignore.split(",");
     const ignoreFileNamesSet = new ReadonlySet(ignoreFileNames);
 
-    // First, check the static files.
     const staticTemplatesValid = await checkTemplateDirectory(
       TEMPLATES_STATIC_DIR,
       ignoreFileNamesSet,
       this.verbose,
     );
-    if (!staticTemplatesValid) {
-      oneOrMoreErrors = true;
-    }
-
-    // Second, check dynamic files that require specific logic.
     const dynamicFilesValid = await checkDynamicFiles(
       ignoreFileNamesSet,
       this.verbose,
     );
-    if (!dynamicFilesValid) {
-      oneOrMoreErrors = true;
-    }
 
-    if (oneOrMoreErrors) {
+    if (!staticTemplatesValid || !dynamicFilesValid) {
       fatalError("The check command failed.");
     }
   }
@@ -78,19 +64,16 @@ async function checkTemplateDirectory(
   ignoreFileNamesSet: ReadonlySet<string>,
   verbose: boolean,
 ): Promise<boolean> {
-  let oneOrMoreErrors = false;
+  let allValid = true;
 
-  // We use `klawSync` instead of `klaw` so that the output will be deterministic.
-  const klawItems = klawSync(templateDirectory);
-  for (const klawItem of klawItems) {
-    const templateFilePath = klawItem.path;
+  const templateFilePaths = await getFilePathsInDirectory(
+    templateDirectory,
+    "files",
+    true,
+  );
 
-    // eslint-disable-next-line no-await-in-loop
-    const templateExists = await isDirectory(templateFilePath);
-    if (templateExists) {
-      continue;
-    }
-
+  // We check the files sequentially and in sorted order so that the output is deterministic.
+  for (const templateFilePath of templateFilePaths.toSorted()) {
     const originalFileName = path.basename(templateFilePath);
     if (originalFileName === "main.ts") {
       continue;
@@ -114,11 +97,11 @@ async function checkTemplateDirectory(
       verbose,
     );
     if (!fileValid) {
-      oneOrMoreErrors = true;
+      allValid = false;
     }
   }
 
-  return !oneOrMoreErrors;
+  return allValid;
 }
 
 function getProjectFilePath(relativeTemplateFilePath: string) {
@@ -144,27 +127,21 @@ function getProjectFilePath(relativeTemplateFilePath: string) {
 async function checkDynamicFiles(
   ignoreFileNamesSet: ReadonlySet<string>,
   verbose: boolean,
-) {
-  let oneOrMoreErrors = false;
-
-  if (!ignoreFileNamesSet.has(ACTION_YML)) {
-    const templateFilePath = ACTION_YML_TEMPLATE_PATH;
-    const relativeTemplateFilePath = path.relative(
-      TEMPLATES_DYNAMIC_DIR,
-      templateFilePath,
-    );
-    const projectFilePath = path.join(CWD, relativeTemplateFilePath);
-    const fileValid = await compareTextFiles(
-      projectFilePath,
-      templateFilePath,
-      verbose,
-    );
-    if (!fileValid) {
-      oneOrMoreErrors = true;
-    }
+): Promise<boolean> {
+  if (ignoreFileNamesSet.has(ACTION_YML)) {
+    return true;
   }
 
-  return !oneOrMoreErrors;
+  const relativeTemplateFilePath = path.relative(
+    TEMPLATES_DYNAMIC_DIR,
+    ACTION_YML_TEMPLATE_PATH,
+  );
+  const projectFilePath = path.join(CWD, relativeTemplateFilePath);
+  return await compareTextFiles(
+    projectFilePath,
+    ACTION_YML_TEMPLATE_PATH,
+    verbose,
+  );
 }
 
 /** @returns Whether the project file is valid in reference to the template file. */
@@ -222,17 +199,7 @@ async function compareTextFiles(
     console.log();
   }
 
-  const tempDir = os.tmpdir();
-  const tempProjectFilePath = path.join(tempDir, "tempProjectFile.txt");
-  const tempTemplateFilePath = path.join(tempDir, "tempTemplateFile.txt");
-
-  await writeFile(tempProjectFilePath, projectFileObject.text);
-  await writeFile(tempTemplateFilePath, templateFileObject.text);
-
   diff(projectFileObject.text, templateFileObject.text);
-
-  await deleteFileOrDirectory(tempProjectFilePath);
-  await deleteFileOrDirectory(tempTemplateFilePath);
 
   return false;
 }

@@ -1,10 +1,9 @@
 import chalk from "chalk";
-import { mapAsync } from "complete-common";
+import { isObject, mapAsync } from "complete-common";
 import { $q, commandExists, isFile, readFile } from "complete-node";
 import path from "node:path";
 import yaml from "yaml";
 import { HOME_DIR, PROJECT_NAME, PROJECT_VERSION } from "./constants.js";
-import type { GitHubCLIHostsYAML } from "./interfaces/GitHubCLIHostsYAML.js";
 import { getInputString, getInputYesNo, promptLog } from "./prompt.js";
 
 /**
@@ -28,15 +27,18 @@ export async function getGitHubUsername(): Promise<string | undefined> {
   }
 
   const configYAMLRaw = await readFile(githubCLIHostsPath);
-  const configYAML = yaml.parse(configYAMLRaw) as GitHubCLIHostsYAML;
+  const configYAML: unknown = yaml.parse(configYAMLRaw);
+  if (!isObject(configYAML)) {
+    return undefined;
+  }
 
   const githubCom = configYAML["github.com"];
-  if (githubCom === undefined) {
+  if (!isObject(githubCom)) {
     return undefined;
   }
 
   const { user } = githubCom;
-  return user === undefined || user === "" ? undefined : user;
+  return typeof user === "string" && user !== "" ? user : undefined;
 }
 
 function getGithubCLIHostsPath(): string | undefined {
@@ -55,6 +57,7 @@ function getGithubCLIHostsPath(): string | undefined {
 /** @returns The Git remote URL. For example: git@github.com:alice/foo.git */
 export async function promptGitHubRepoOrGitRemoteURL(
   projectName: string,
+  gitHubUsername: string | undefined,
   yes: boolean,
   skipGit: boolean,
 ): Promise<string | undefined> {
@@ -72,7 +75,6 @@ export async function promptGitHubRepoOrGitRemoteURL(
     return undefined;
   }
 
-  const gitHubUsername = await getGitHubUsername();
   if (gitHubUsername === undefined) {
     const gitRemoteURL = await getInputString(
       `Paste in the remote Git URL for your project.

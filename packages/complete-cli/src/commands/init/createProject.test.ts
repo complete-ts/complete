@@ -55,11 +55,11 @@ describe("createProject", async () => {
           });
         });
 
-        const $$q = $({ cwd: projectPath });
-        await $$q`bun run build`;
-        await $$q`bun run lint`;
+        const $$ = $({ cwd: projectPath });
+        await $$`bun run build`;
+        await $$`bun run lint`;
       } finally {
-        /// await deleteFileOrDirectory(projectPath);
+        await deleteFileOrDirectory(projectPath);
       }
     },
   );

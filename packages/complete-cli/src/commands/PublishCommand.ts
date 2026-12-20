@@ -4,9 +4,8 @@ import {
   $,
   fatalError,
   getPackageJSONFieldsMandatory,
+  getPackageManagerForProject,
   getPackageManagerInstallCommand,
-  getPackageManagerLockFileName,
-  getPackageManagersForProject,
   isFile,
   isGitDirectoryClean,
   isGitRepository,
@@ -42,7 +41,8 @@ export class PublishCommand extends Command {
 
   async execute(): Promise<void> {
     validateVersionBumpType(this.versionBumpType);
-    const packageManager = await getPackageManagerUsedForExistingProject();
+    const packageManager =
+      (await getPackageManagerForProject(CWD)) ?? DEFAULT_PACKAGE_MANAGER;
     await validate(packageManager);
     await prePublish(
       this.versionBumpType,
@@ -123,22 +123,6 @@ async function prePublish(
   if (!skipLint) {
     await tryRunPackageScript("lint", packageManager);
   }
-}
-
-async function getPackageManagerUsedForExistingProject(): Promise<PackageManager> {
-  const packageManagers = await getPackageManagersForProject(CWD);
-  if (packageManagers.length > 1) {
-    const packageManagerLockFileNames = packageManagers
-      .map((packageManager) => getPackageManagerLockFileName(packageManager))
-      .map((packageManagerLockFileName) => `"${packageManagerLockFileName}"`)
-      .join(" & ");
-    fatalError(
-      `Multiple different kinds of package manager lock files were found (${packageManagerLockFileNames}). You should delete the ones that you are not using so that this program can correctly detect your package manager.`,
-    );
-  }
-
-  const packageManager = packageManagers[0];
-  return packageManager ?? DEFAULT_PACKAGE_MANAGER;
 }
 
 async function updateDependencies(

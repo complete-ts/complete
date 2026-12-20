@@ -1,6 +1,6 @@
 import { Command, Option } from "clipanion";
 import path from "node:path";
-import { promptGitHubRepoOrGitRemoteURL } from "../git.js";
+import { getGitHubUsername, promptGitHubRepoOrGitRemoteURL } from "../git.js";
 import { promptEnd, promptStart } from "../prompt.js";
 import { checkIfProjectPathExists } from "./init/checkIfProjectPathExists.js";
 import { createProject } from "./init/createProject.js";
@@ -63,9 +63,11 @@ export class InitCommand extends Command {
     await checkIfProjectPathExists(projectPath, this.yes);
 
     const projectName = path.basename(projectPath);
-    const authorName = await getAuthorName();
+    const gitHubUsername = await getGitHubUsername();
+    const authorName = await getAuthorName(gitHubUsername);
     const gitRemoteURL = await promptGitHubRepoOrGitRemoteURL(
       projectName,
+      gitHubUsername,
       this.yes,
       this.skipGit,
     );

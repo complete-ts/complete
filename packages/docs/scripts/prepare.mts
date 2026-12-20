@@ -5,8 +5,9 @@ import {
   getFilePathsInDirectory,
   getMonorepoPackageNames,
   isFile,
+  readFile,
+  writeFile,
 } from "complete-node";
-import { readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import typeDocPackageNamesJSON from "../typedoc-package-names.json" with { type: "json" };
 
@@ -98,7 +99,7 @@ async function stageMarkdownFile(srcPath: string, dstPath: string) {
 }
 
 async function addStarlightFrontmatter(filePath: string) {
-  const markdown = await readFile(filePath, "utf8");
+  const markdown = await readFile(filePath);
   const [heading, ...bodyLines] = markdown.split("\n");
   if (heading === undefined || !heading.startsWith("# ")) {
     throw new Error(

@@ -2,7 +2,11 @@ import { Command, Option } from "clipanion";
 import { assertObject, isObject } from "complete-common";
 import { getFilePath, isFile, readFile, writeFile } from "complete-node";
 import path from "node:path";
-import type { PackageMetadataDependencyLock } from "../interfaces/PackageMetadataDependencyLock.js";
+import {
+  createDependencyLock,
+  PACKAGE_METADATA_JSON,
+  PACKAGE_METADATA_SCHEMA_URL,
+} from "../packageMetadata.js";
 
 export class MetadataCommand extends Command {
   static override paths = [["metadata"], ["m"]];
@@ -20,7 +24,7 @@ export class MetadataCommand extends Command {
   async execute(): Promise<void> {
     const packageJSONPath = await getFilePath("package.json", undefined);
     const packageRoot = path.dirname(packageJSONPath);
-    const packageMetadataPath = path.join(packageRoot, "package-metadata.json");
+    const packageMetadataPath = path.join(packageRoot, PACKAGE_METADATA_JSON);
     const packageMetadataExists = await isFile(packageMetadataPath);
 
     let packageMetadata: Record<string, unknown>;
@@ -36,8 +40,7 @@ export class MetadataCommand extends Command {
       packageMetadata = packageMetadataUnknown;
     } else {
       packageMetadata = {
-        $schema:
-          "https://raw.githubusercontent.com/complete-ts/complete/refs/heads/main/packages/complete-cli/schemas/package-metadata-schema.json",
+        $schema: PACKAGE_METADATA_SCHEMA_URL,
       };
     }
 
@@ -50,11 +53,7 @@ export class MetadataCommand extends Command {
       packageMetadata["dependencies"] = dependencies;
     }
 
-    const dependencyLock: PackageMetadataDependencyLock = {
-      "lock-version": true,
-      "lock-reason": this.reason ?? "",
-    };
-    dependencies[this.dependencyName] = dependencyLock;
+    dependencies[this.dependencyName] = createDependencyLock(this.reason ?? "");
 
     const packageMetadataJSON = `${JSON.stringify(packageMetadata, undefined, 2)}\n`;
     await writeFile(packageMetadataPath, packageMetadataJSON);

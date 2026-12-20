@@ -8,7 +8,7 @@ const config = {
     "@cspell/cspell-bundled-dicts", // Provided by "cspell" and imported in: cspell.config.jsonc
     "cspell", // Executed in: scripts/lint.ts
     "cspell-check-unused-words", // Executed in: scripts/lint.ts
-    "eslint-plugin-complete", // Executed in: scripts/lint.ts
+    "eslint-plugin-complete", // Imported by "eslint-config-complete" in: eslint.config.mjs
     "markdownlint-cli2", // Executed in: scripts/lint.ts
     "npm-check-updates", // Needed by the "update" script.
   ],
@@ -19,12 +19,15 @@ const config = {
     "packages/complete-cli": {
       ignore: ["file-templates/**"],
     },
+    "packages/complete-common": {
+      ignoreDependencies: ["unbuild"], // Used by "buildWithUnbuild" in: scripts/build.ts
+    },
     "packages/complete-lint": {
       // Since this is a meta-package, Knip will think all of the dependencies are unused.
       ignoreDependencies: [".+"],
     },
     "packages/complete-node": {
-      ignoreDependencies: ["unbuild"], // Used in: scripts/build.ts
+      ignoreDependencies: ["unbuild"], // Used by "buildWithUnbuild" in: scripts/build.ts
     },
     "packages/docs": {
       entry: ["homepage.mdx"],
@@ -44,7 +47,7 @@ const config = {
       ],
     },
     "packages/markdownlint-rule-complete": {
-      ignoreDependencies: ["unbuild"], // Used in: scripts/build.ts
+      ignoreDependencies: ["unbuild"], // Used by "buildWithUnbuild" in: scripts/build.ts
     },
   },
 };

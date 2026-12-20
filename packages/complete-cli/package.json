@@ -35,19 +35,13 @@
     "clipanion": "catalog:",
     "complete-common": "workspace:*",
     "complete-node": "workspace:*",
-    "klaw-sync": "catalog:",
     "source-map-support": "catalog:",
     "yaml": "catalog:"
   },
   "devDependencies": {
-    "@types/klaw-sync": "catalog:",
     "@types/node": "catalog:",
     "@types/source-map-support": "catalog:",
-    "ts-loader": "catalog:",
-    "tsconfig-paths-webpack-plugin": "catalog:",
-    "typescript": "catalog:",
-    "webpack": "catalog:",
-    "webpack-shebang-plugin": "catalog:"
+    "typescript": "catalog:"
   },
   "engines": {
     "node": ">= 20.11.0"

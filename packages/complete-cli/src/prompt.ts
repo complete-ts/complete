@@ -1,6 +1,3 @@
-// Both the Inquirer.js library and the Prompts library have a bug where text is duplicated in a Git
-// Bash terminal. Thus, we revert to using the simpler Prompt library.
-
 import {
   cancel,
   confirm,

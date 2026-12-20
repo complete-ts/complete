@@ -23,6 +23,7 @@
   "type": "module",
   "exports": {
     ".": {
+      "types": "./dist/index.d.ts",
       "bun": "./src/index.ts",
       "import": "./dist/index.mjs",
       "require": "./dist/index.cjs"
@@ -38,12 +39,9 @@
     "lint": "bun ./scripts/lint.ts",
     "test": "bun test"
   },
-  "dependencies": {
-    "complete-common": "workspace:*"
-  },
   "devDependencies": {
     "@types/bun": "catalog:",
-    "@types/markdown-it": "catalog:",
+    "complete-common": "workspace:*",
     "complete-node": "workspace:*",
     "markdown-it": "catalog:",
     "markdownlint": "catalog:",
