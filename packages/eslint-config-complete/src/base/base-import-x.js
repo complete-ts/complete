@@ -255,6 +255,7 @@ export const baseImportX = defineConfig(
     plugins: {
       "import-x": esLintPluginImportX,
     },
+
     rules: {
       ...HELPFUL_WARNINGS,
       ...MODULE_SYSTEMS,

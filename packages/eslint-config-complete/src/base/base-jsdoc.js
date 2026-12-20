@@ -74,6 +74,7 @@ export const baseJSDoc = defineConfig(
           ],
         },
       ],
+
       "jsdoc/check-template-names": "error",
 
       /** Disabled because it is not needed in TypeScript. */

@@ -15,7 +15,8 @@ like an ESLint config where some rules are documented. In those objects, a blank
 line between two properties without comments is usually a mistake. This rule
 only checks objects that have at least one property with a comment on the line
 above it, so objects that use blank lines to group their properties are left
-alone. Trailing comments do not count.
+alone. A blank line after a property that spans multiple lines is also allowed.
+Trailing comments do not count.
 
 ## Rule Details
 

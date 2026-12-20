@@ -43,6 +43,7 @@ export const baseTypeScriptESLint = defineConfig(
     plugins: {
       "@typescript-eslint": tseslint.plugin,
     },
+
     rules: {
       "@typescript-eslint/adjacent-overload-signatures": "error",
 

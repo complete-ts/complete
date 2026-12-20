@@ -15,7 +15,7 @@ export const noBlankLinesBetweenUncommentedProperties = createRule({
     schema: [],
     messages: {
       blankLine:
-        "Remove the blank line, since neither of these properties has a comment.",
+        "Remove the blank line, since neither of these properties has a comment and the previous property is on a single line.",
     },
   },
   create(context) {
@@ -36,6 +36,7 @@ export const noBlankLinesBetweenUncommentedProperties = createRule({
           const previousProperty = node.properties[i - 1];
           if (
             previousProperty === undefined
+            || previousProperty.loc.start.line !== previousProperty.loc.end.line
             || commentedProperties.has(previousProperty)
             || commentedProperties.has(property)
           ) {

@@ -54,6 +54,23 @@ const foo = {
         `,
       },
       {
+        name: "blank line after a multi-line property",
+        code: `
+const foo = {
+  /** Comment. */
+  a: 1,
+  b: [
+    "error",
+    {
+      c: true,
+    },
+  ],
+
+  d: 2,
+};
+        `,
+      },
+      {
         name: "nested object without comments is checked separately",
         code: `
 const foo = {
