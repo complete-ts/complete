@@ -195,7 +195,7 @@ describe("trimPrefix", () => {
 
   test("trimAll", () => {
     equal(trimPrefix("***foo", "*", true), "foo");
-    equal(trimPrefix("ababc", "ab", true), "c");
+    equal(trimPrefix("bar bar foo", "bar ", true), "foo");
     equal(trimPrefix("..foo", ".", true), "foo");
     equal(trimPrefix("foo", "", true), "foo");
   });

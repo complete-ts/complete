@@ -60,8 +60,8 @@ const noBoldHeaders: Rule = {
         },
       });
 
-      // Setext headers span multiple lines, so the subsequent text lines and the underline must be
-      // removed after converting the header to the ATX style.
+      // Underlined headers span multiple lines, so the subsequent text lines and the underline must
+      // be removed after converting the header to the ATX style.
       const lastLineNumber = token.map?.[1];
       if (lastLineNumber === undefined) {
         continue;

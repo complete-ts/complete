@@ -22,7 +22,7 @@ test("no-bold-headers", () => {
   expect(fixed).toBe(output);
 });
 
-test("no-bold-headers with setext headers", () => {
+test("no-bold-headers with underlined headers", () => {
   const input = `
 **Bold Title**
 ==============
