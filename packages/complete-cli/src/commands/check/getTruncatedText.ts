@@ -12,9 +12,6 @@ const MARKER_IGNORE_BLOCK_END = "@template-ignore-block-end";
 const MARKER_IGNORE_NEXT_LINE = "@template-ignore-next-line";
 
 const PACKAGE_MANAGER_STRINGS = [
-  "PACKAGE_MANAGER_NAME",
-  "PACKAGE_MANAGER_INSTALL_COMMAND",
-  "PACKAGE_MANAGER_LOCK_FILE_NAME",
   ...getEnumValues(PackageManager),
   ...getPackageManagerLockFileNames(),
 ] as const;

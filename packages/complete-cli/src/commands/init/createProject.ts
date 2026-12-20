@@ -13,7 +13,6 @@ import {
   getFileNamesInDirectory,
   getJSONC,
   getPackageJSON,
-  getPackageManagerInstallCICommand,
   getPackageManagerInstallCommand,
   isFile,
   makeDirectory,
@@ -42,15 +41,14 @@ export async function createProject(
   shouldCreateNewDir: boolean,
   gitRemoteURL: string | undefined,
   skipInstall: boolean,
-  packageManager: PackageManager,
 ): Promise<void> {
   if (shouldCreateNewDir) {
     await makeDirectory(projectPath);
   }
 
   await copyStaticFiles(projectPath);
-  await copyDynamicFiles(projectName, authorName, projectPath, packageManager);
-  await copyPackageManagerSpecificFiles(projectPath, packageManager);
+  await copyDynamicFiles(projectName, authorName, projectPath);
+  await createBunConfig(projectPath);
 
   // There is no package manager lock files yet, so we have to pass "false" to this function.
   const updated = await updatePackageJSONDependencies(projectPath, false, true);
@@ -66,9 +64,9 @@ export async function createProject(
     await createPackageMetadataJSON(projectPath);
   }
 
-  await installNodeModules(projectPath, skipInstall, packageManager);
+  await installNodeModules(projectPath, skipInstall);
   await updateCSpellConfigForAuthorName(authorName, projectPath);
-  await formatFiles(projectPath, packageManager);
+  await formatFiles(projectPath);
 
   // Only make the initial commit once all of the files have been copied and formatted.
   await initGitRepository(projectPath, gitRemoteURL);
@@ -116,23 +114,13 @@ async function copyDynamicFiles(
   projectName: string,
   authorName: string | undefined,
   projectPath: string,
-  packageManager: PackageManager,
 ) {
   // `.github/actions/setup/action.yml`
   {
-    const fileName = ACTION_YML;
-    const templatePath = ACTION_YML_TEMPLATE_PATH;
-    const template = await readFile(templatePath);
-
-    const installCommand = getPackageManagerInstallCICommand(packageManager);
-    const actionYML = template
-      .replaceAll("PACKAGE_MANAGER_NAME", packageManager)
-      .replaceAll("PACKAGE_MANAGER_INSTALL_COMMAND", installCommand);
-
     const setupPath = path.join(projectPath, ".github", "actions", "setup");
     await makeDirectory(setupPath);
-    const destinationPath = path.join(setupPath, fileName);
-    await writeFile(destinationPath, actionYML);
+    const destinationPath = path.join(setupPath, ACTION_YML);
+    await copyFileOrDirectory(ACTION_YML_TEMPLATE_PATH, destinationPath);
   }
 
   // `.gitignore`
@@ -184,67 +172,16 @@ async function copyDynamicFiles(
 
     // "PROJECT-NAME" must be hyphenated, as using an underscore will break Prettier for some
     // reason.
-    const command = getPackageManagerInstallCICommand(packageManager);
-    const readmeMD = template
-      .replaceAll("PROJECT-NAME", projectName)
-      .replaceAll("PACKAGE-MANAGER-INSTALL-COMMAND", command);
+    const readmeMD = template.replaceAll("PROJECT-NAME", projectName);
     const destinationPath = path.join(projectPath, "README.md");
     await writeFile(destinationPath, readmeMD);
   }
 }
 
-async function copyPackageManagerSpecificFiles(
-  projectPath: string,
-  packageManager: PackageManager,
-) {
-  switch (packageManager) {
-    case PackageManager.npm: {
-      const npmrc = "save-exact=true\n";
-      const npmrcPath = path.join(projectPath, ".npmrc");
-      await writeFile(npmrcPath, npmrc);
-      break;
-    }
-
-    // `pnpm` requires the `shamefully-hoist` option to be enabled for "complete-lint" to work
-    // correctly.
-    case PackageManager.pnpm: {
-      const npmrc = "save-exact=true\nshamefully-hoist=true\n";
-      const npmrcPath = path.join(projectPath, ".npmrc");
-      await writeFile(npmrcPath, npmrc);
-      break;
-    }
-
-    case PackageManager.yarn: {
-      break;
-    }
-
-    case PackageManager.bun: {
-      const bunfig = "[install]\nexact = true\n";
-      const bunfigPath = path.join(projectPath, "bunfig.toml");
-      await writeFile(bunfigPath, bunfig);
-
-      // Additionally, we assume that if they are using the Bun package manager, they also want to
-      // use the Bun runtime, so we replace "complete-tsconfig/tsconfig.node.json" with
-      // "complete-tsconfig/tsconfig.bun.json".
-      const tsConfigJSONPath = path.join(projectPath, "tsconfig.json");
-      const tsConfigJSONScriptsPath = path.join(
-        projectPath,
-        "scripts",
-        "tsconfig.json",
-      );
-      const filePathsToReplaceNodeWithBun = [
-        tsConfigJSONPath,
-        tsConfigJSONScriptsPath,
-      ];
-      await mapAsync(filePathsToReplaceNodeWithBun, async (filePath) => {
-        const fileContents = await readFile(filePath);
-        const newFileContents = fileContents.replaceAll("node", "bun");
-        await writeFile(filePath, newFileContents);
-      });
-
-      break;
-    }
-  }
+async function createBunConfig(projectPath: string) {
+  const bunfig = "[install]\nexact = true\n";
+  const bunfigPath = path.join(projectPath, "bunfig.toml");
+  await writeFile(bunfigPath, bunfig);
 }
 
 async function revertVersionsInPackageJSON(projectPath: string) {
@@ -286,16 +223,12 @@ async function createPackageMetadataJSON(projectPath: string) {
   await writeFile(packageMetadataPath, formattedPackageMetadataText);
 }
 
-async function installNodeModules(
-  projectPath: string,
-  skipInstall: boolean,
-  packageManager: PackageManager,
-) {
+async function installNodeModules(projectPath: string, skipInstall: boolean) {
   if (skipInstall) {
     return;
   }
 
-  const command = getPackageManagerInstallCommand(packageManager);
+  const command = getPackageManagerInstallCommand(PackageManager.bun);
   const s = promptSpinnerStart(
     `Installing the project dependencies with "${command}". (This can take a long time.)`,
   );
@@ -311,17 +244,12 @@ async function installNodeModules(
   }
 }
 
-async function formatFiles(
-  projectPath: string,
-  packageManager: PackageManager,
-) {
+async function formatFiles(projectPath: string) {
   const $$q = $q({ cwd: projectPath });
 
   // Execa does not work properly with Bun in this context. Invoking `bunx` directly fixes the
   // problem.
-  await (packageManager === PackageManager.bun
-    ? $$q`bunx prettier --write .`
-    : $$q`prettier --write .`);
+  await $$q`bunx prettier --write .`;
 }
 
 async function updateCSpellConfigForAuthorName(

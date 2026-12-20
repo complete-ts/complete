@@ -55,6 +55,9 @@ bootstrap.
 Initializes a new TypeScript project. For a list of all the files that we
 include in a new project, see [below](#files).
 
+New projects use [Bun](https://bun.com/) as both the package manager and the
+runtime for the project scripts.
+
 (This is the main command that most people will use this tool for.)
 
 ### `metadata`
@@ -153,14 +156,6 @@ present. It contains a lot of good defaults to prevent common Git pitfalls.
 If you have a private file that you do not want to be committed to the
 repository, you can edit this file and add it.
 
-### .npmrc
-
-This contains good defaults for the `npm` command. It will only be installed if
-your package manager is `npm`.
-
-(`pnpm` also uses settings from this file by default, so it will also be
-installed if your package manager is `pnpm`.)
-
 ### [`.prettierignore`](https://github.com/complete-ts/complete/blob/main/packages/complete-cli/file-templates/static/.prettierignore)
 
 This contains a list of files that should not be automatically formatted by
@@ -186,6 +181,19 @@ This contains a list of Visual Studio Code extensions that are needed for the
 squiggly lines in the editor to work properly. If your project is opened by
 someone who does not have these extensions installed, a helpful popup will
 appear and recommend that they be installed.
+
+### `bun.lock`
+
+`complete-cli init` uses Bun to install the dependencies for the project. When
+Bun does this, it creates [this lock file](https://bun.com/docs/pm/lockfile) so
+that the "node_modules" directory can be exactly reproduced. You are not
+supposed to edit this file; just leave it in place so that Bun can function
+correctly.
+
+### `bunfig.toml`
+
+This contains good defaults for Bun, such as saving the exact versions of new
+dependencies.
 
 ### [`cspell.config.jsonc`](https://github.com/complete-ts/complete/blob/main/packages/complete-cli/file-templates/static/_cspell.config.jsonc)
 
@@ -242,10 +250,10 @@ and so on.
 
 More info:
 
-- The "node_modules" directory is generated when you type `npm install` in a
+- The "node_modules" directory is generated when you type `bun install` in a
   directory with a "package.json" file in it.
 - `complete-cli init` automatically creates a "package.json" file for you and
-  does an `npm install` when you initialize a new project.
+  does a `bun install` when you initialize a new project.
 - This directory will contain a lot of files and is usually 100+ megabytes in
   size.
 - The "node_modules" directory is listed inside of the ".gitignore" file
@@ -259,8 +267,8 @@ This is the configuration file for
 [npm](https://docs.npmjs.com/cli/v11/commands/npm), the
 [Node.js](https://nodejs.org/en) package manager. It contains a description of
 your project and all of its dependencies. If you add a new dependency (with
-e.g., `npm install react --save`), then npm would automatically edit the
-"package.json" file accordingly.
+e.g., `bun add react`), then Bun will automatically edit the "package.json" file
+accordingly.
 
 By default, `complete-cli init` includes the following dependencies:
 
@@ -270,15 +278,6 @@ By default, `complete-cli init` includes the following dependencies:
 - `complete-node` - Necessary for the build and lint scripts that are installed
   by default. (They are written in TypeScript instead of e.g., Bash).
 - `typescript` - Provides the ability to type-check and compile TypeScript code.
-
-### `package-lock.json`
-
-By default, `complete-cli init` will use the npm package manager to install the
-dependencies for the project. When npm does this, it creates
-[this lock file](https://docs.npmjs.com/cli/v9/configuring-npm/package-lock-json)
-so that the "node_modules" directory can be exactly reproduced. You are not
-supposed to edit this file; just leave it in place so that npm can function
-correctly.
 
 ### `package-metadata.json`
 

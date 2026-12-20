@@ -6,7 +6,6 @@ import { checkIfProjectPathExists } from "./init/checkIfProjectPathExists.js";
 import { createProject } from "./init/createProject.js";
 import { getAuthorName } from "./init/getAuthorName.js";
 import { getProjectPath } from "./init/getProjectPath.js";
-import { getPackageManagerUsedForNewProject } from "./init/packageManager.js";
 import { vsCodeInit } from "./init/vsCodeInit.js";
 
 export class InitCommand extends Command {
@@ -37,22 +36,6 @@ export class InitCommand extends Command {
     description: "Open the project in Visual Studio Code after initialization.",
   });
 
-  npm = Option.Boolean("--npm", false, {
-    description: "Use npm as the package manager.",
-  });
-
-  yarn = Option.Boolean("--yarn", false, {
-    description: "Use yarn as the package manager.",
-  });
-
-  pnpm = Option.Boolean("--pnpm", false, {
-    description: "Use pnpm as the package manager.",
-  });
-
-  bun = Option.Boolean("--bun", false, {
-    description: "Use bun as the package manager.",
-  });
-
   skipGit = Option.Boolean("--skip-git", false, {
     description: "Do not initialize Git.",
   });
@@ -68,8 +51,6 @@ export class InitCommand extends Command {
 
   async execute(): Promise<void> {
     promptStart();
-
-    const packageManager = await getPackageManagerUsedForNewProject(this);
 
     // Prompt the end-user for some information (and validate it as we go).
     const { projectPath, shouldCreateNewDir } = await getProjectPath(
@@ -97,7 +78,6 @@ export class InitCommand extends Command {
       shouldCreateNewDir,
       gitRemoteURL,
       this.skipInstall,
-      packageManager,
     );
 
     await vsCodeInit(projectPath, this.vsCode, this.yes);

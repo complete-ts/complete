@@ -1,10 +1,5 @@
 import { mapAsync } from "complete-common";
-import {
-  $,
-  copyFileOrDirectory,
-  deleteFileOrDirectory,
-  PackageManager,
-} from "complete-node";
+import { $, copyFileOrDirectory, deleteFileOrDirectory } from "complete-node";
 import os from "node:os";
 import path from "node:path";
 import { describe, test } from "node:test";
@@ -41,7 +36,6 @@ describe("createProject", async () => {
           true,
           undefined,
           false,
-          PackageManager.bun,
         );
 
         // Replace the installed packages with local development builds so that local code changes
