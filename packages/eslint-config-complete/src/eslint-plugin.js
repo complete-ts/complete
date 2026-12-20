@@ -2,10 +2,8 @@ import esLintPluginESLintPlugin from "eslint-plugin-eslint-plugin";
 import { defineConfig } from "eslint/config";
 
 /**
- * This ESLint config is meant to be used as a base for all TypeScript projects.
- *
- * Rule modifications are split out into different files for better organization (based on the
- * originating plugin) .
+ * This ESLint config is meant to be used in addition to the base config for projects that are
+ * ESLint plugins. It enables the rules from `eslint-plugin-eslint-plugin`.
  */
 export const completeConfigESLintPlugin = defineConfig({
   plugins: {

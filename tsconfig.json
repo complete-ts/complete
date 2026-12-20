@@ -3,11 +3,7 @@
 {
   "$schema": "https://raw.githubusercontent.com/complete-ts/complete/main/packages/complete-tsconfig/schemas/tsconfig-strict-schema.json",
 
-  "extends": [
-    "./packages/complete-tsconfig/tsconfig.base.json",
-    "./packages/complete-tsconfig/tsconfig.node.json",
-    "./tsconfig.monorepo.json",
-  ],
+  "extends": "./tsconfig.monorepo.node.json",
 
   "include": ["./scripts/*.ts"],
 }

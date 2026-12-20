@@ -22,12 +22,8 @@
   "author": "Zamiell",
   "type": "module",
   "exports": "./markdownlint.json",
-  "main": "./markdownlint.json",
   "files": [
-    "LICENSE",
-    "README.md",
-    "markdownlint.json",
-    "package.json"
+    "markdownlint.json"
   ],
   "peerDependencies": {
     "markdownlint": ">= 0.41.0"

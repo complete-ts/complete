@@ -1,11 +1,7 @@
 {
   "$schema": "https://raw.githubusercontent.com/complete-ts/complete/main/packages/complete-tsconfig/schemas/tsconfig-strict-schema.json",
 
-  "extends": [
-    "../complete-tsconfig/tsconfig.base.json",
-    "../complete-tsconfig/tsconfig.node.json",
-    "../../tsconfig.monorepo.json",
-  ],
+  "extends": "../../tsconfig.monorepo.node.json",
 
   "compilerOptions": {
     // Needed since this is a library.

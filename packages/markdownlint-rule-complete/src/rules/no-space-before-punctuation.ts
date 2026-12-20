@@ -1,4 +1,9 @@
 import type { Rule } from "markdownlint";
+import {
+  countNewlines,
+  getChildLineNumber,
+  iterateInlineChildren,
+} from "../utils.js";
 
 const noSpaceBeforePunctuation: Rule = {
   names: ["no-space-before-punctuation"],
@@ -6,72 +11,56 @@ const noSpaceBeforePunctuation: Rule = {
   tags: ["style"],
   parser: "markdownit",
   function: (params, onError) => {
-    for (const token of params.parsers.markdownit.tokens) {
-      if (token.type !== "inline") {
+    for (const { parent, child } of iterateInlineChildren(
+      params.parsers.markdownit.tokens,
+    )) {
+      if (child.type !== "text") {
         continue;
       }
 
-      const { children } = token;
-      if (children === null) {
-        continue;
-      }
-
-      for (const child of children) {
-        if (child.type !== "text") {
+      for (let index = 1; index < child.content.length; index++) {
+        const character = child.content[index];
+        if (character !== "." && character !== ",") {
           continue;
         }
 
-        for (let index = 1; index < child.content.length; index++) {
-          const character = child.content[index];
-          if (character !== "." && character !== ",") {
-            continue;
-          }
+        const nextCharacter = child.content[index + 1];
+        if (nextCharacter !== undefined && !/\s/v.test(nextCharacter)) {
+          continue;
+        }
 
-          const nextCharacter = child.content[index + 1];
-          if (nextCharacter !== undefined && !/\s/v.test(nextCharacter)) {
-            continue;
-          }
+        let firstSpaceIndex = index;
+        while (child.content[firstSpaceIndex - 1] === " ") {
+          firstSpaceIndex--;
+        }
 
-          let firstSpaceIndex = index;
-          while (child.content[firstSpaceIndex - 1] === " ") {
-            firstSpaceIndex--;
-          }
+        const spacesToDelete = index - firstSpaceIndex;
+        if (spacesToDelete === 0) {
+          continue;
+        }
 
-          const spacesToDelete = index - firstSpaceIndex;
-          if (spacesToDelete === 0) {
-            continue;
-          }
+        const contentBefore = child.content.slice(0, firstSpaceIndex);
+        const lineNumber =
+          getChildLineNumber(parent, child) + countNewlines(contentBefore);
 
-          const contentBefore = child.content.slice(0, firstSpaceIndex);
-          const linesBefore = contentBefore.split("\n");
-          const lineOffset = linesBefore.length - 1;
-          const { lineNumber: parentLineNumber } = token;
-          let { lineNumber } = child;
-          if (lineNumber === 0) {
-            lineNumber = parentLineNumber;
-          }
-          lineNumber += lineOffset;
+        const line = params.lines[lineNumber - 1];
+        if (line === undefined) {
+          continue;
+        }
 
-          const line = params.lines[lineNumber - 1];
-          if (line === undefined) {
-            continue;
-          }
+        const lastLineInChild = contentBefore.slice(
+          contentBefore.lastIndexOf("\n") + 1,
+        );
+        const columnOffset = line.indexOf(lastLineInChild);
 
-          const lastLineInChild = linesBefore[lineOffset];
-          if (lastLineInChild === undefined) {
-            continue;
-          }
-          const columnOffset = line.indexOf(lastLineInChild);
-
-          if (columnOffset !== -1) {
-            onError({
-              lineNumber,
-              fixInfo: {
-                editColumn: columnOffset + lastLineInChild.length + 1,
-                deleteCount: spacesToDelete,
-              },
-            });
-          }
+        if (columnOffset !== -1) {
+          onError({
+            lineNumber,
+            fixInfo: {
+              editColumn: columnOffset + lastLineInChild.length + 1,
+              deleteCount: spacesToDelete,
+            },
+          });
         }
       }
     }

@@ -19,8 +19,8 @@ export const baseJSDoc = defineConfig(
       "jsdoc/check-alignment": "off",
 
       /**
-       * Disabled since it [does not work with ESLint
-       * 8](https://github.com/eslint/eslint/issues/14745).
+       * Disabled since it [does not work with ESLint 8 or
+       * newer](https://github.com/eslint/eslint/issues/14745).
        */
       "jsdoc/check-examples": "off",
 

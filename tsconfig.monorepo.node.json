@@ -1,0 +1,11 @@
+// A tsconfig.json for Node.js code in this monorepo. Packages should extend from this instead of
+// extending from the individual configs.
+{
+  "$schema": "https://raw.githubusercontent.com/complete-ts/complete/main/packages/complete-tsconfig/schemas/tsconfig-strict-schema.json",
+
+  "extends": [
+    "./packages/complete-tsconfig/tsconfig.base.json",
+    "./packages/complete-tsconfig/tsconfig.node.json",
+    "./tsconfig.monorepo.json",
+  ],
+}

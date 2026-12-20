@@ -1,4 +1,3 @@
-import { assertDefined, parseIntSafe } from "complete-common";
 import type { Rule } from "markdownlint";
 
 const noBoldHeaders: Rule = {
@@ -25,9 +24,10 @@ const noBoldHeaders: Rule = {
         continue;
       }
 
-      const levelString = token.tag.slice(1);
-      const level = parseIntSafe(levelString);
-      assertDefined(level, "Failed to parse the level.");
+      const level = Number(token.tag.slice(1));
+      if (!Number.isSafeInteger(level) || level < 1 || level > 6) {
+        throw new Error(`Failed to parse the heading level: ${token.tag}`);
+      }
       const hashes = "#".repeat(level);
       const innerContent = children
         .map((child) => {

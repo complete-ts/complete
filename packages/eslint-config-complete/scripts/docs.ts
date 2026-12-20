@@ -1,5 +1,3 @@
-/* eslint-disable unicorn/no-top-level-assignment-in-function */
-
 // This script also checks for missing rules from all of the ESLint plugins.
 
 import esLintJS from "@eslint/js";
@@ -12,6 +10,7 @@ import {
   isArray,
   isObject,
   kebabCaseToCamelCase,
+  mapAsync,
   trimPrefix,
 } from "complete-common";
 import { readFile, setMarkdownContentInsideHTMLMarker } from "complete-node";
@@ -41,42 +40,23 @@ const ESLINT_RECOMMENDED_RULES_SET: ReadonlySet<string> = new Set(
 );
 
 /**
- * We only need the rule lists for the 6 main configs.
- *
- * @see
- * https://github.com/typescript-eslint/typescript-eslint/tree/main/packages/eslint-plugin/src/configs
- */
-const TYPESCRIPT_ESLINT_RULES = {
-  recommended: getTypeScriptESLintConfigRules("recommended"),
-  "recommended-type-checked": getTypeScriptESLintConfigRules(
-    "recommended-type-checked",
-  ),
-  strict: getTypeScriptESLintConfigRules("strict"),
-  "strict-type-checked": getTypeScriptESLintConfigRules("strict-type-checked"),
-  stylistic: getTypeScriptESLintConfigRules("stylistic"),
-  "stylistic-type-checked": getTypeScriptESLintConfigRules(
-    "stylistic-type-checked",
-  ),
-} as const;
-
-/**
  * We only need the rule sets for the 6 main configs.
  *
  * @see
  * https://github.com/typescript-eslint/typescript-eslint/tree/main/packages/eslint-plugin/src/configs
  */
 const TYPESCRIPT_ESLINT_RULES_SET = {
-  recommended: new Set(TYPESCRIPT_ESLINT_RULES.recommended),
-  "recommended-type-checked": new Set(
-    TYPESCRIPT_ESLINT_RULES["recommended-type-checked"],
+  recommended: getTypeScriptESLintConfigRuleSet("recommended"),
+  "recommended-type-checked": getTypeScriptESLintConfigRuleSet(
+    "recommended-type-checked",
   ),
-  strict: new Set(TYPESCRIPT_ESLINT_RULES.strict),
-  "strict-type-checked": new Set(
-    TYPESCRIPT_ESLINT_RULES["strict-type-checked"],
+  strict: getTypeScriptESLintConfigRuleSet("strict"),
+  "strict-type-checked": getTypeScriptESLintConfigRuleSet(
+    "strict-type-checked",
   ),
-  stylistic: new Set(TYPESCRIPT_ESLINT_RULES.stylistic),
-  "stylistic-type-checked": new Set(
-    TYPESCRIPT_ESLINT_RULES["stylistic-type-checked"],
+  stylistic: getTypeScriptESLintConfigRuleSet("stylistic"),
+  "stylistic-type-checked": getTypeScriptESLintConfigRuleSet(
+    "stylistic-type-checked",
   ),
 } as const;
 
@@ -85,7 +65,9 @@ const ESLINT_CONFIG_PRETTIER_RULES_SET: ReadonlySet<string> = new Set(
   Object.keys(esLintConfigPrettier.rules),
 );
 
-function getTypeScriptESLintConfigRules(configName: string): readonly string[] {
+function getTypeScriptESLintConfigRuleSet(
+  configName: string,
+): ReadonlySet<string> {
   const configNameCamelCase = kebabCaseToCamelCase(configName);
   const configKey = configNameCamelCase as keyof typeof tseslint.configs;
   const configArray = tseslint.configs[configKey] as
@@ -95,7 +77,7 @@ function getTypeScriptESLintConfigRules(configName: string): readonly string[] {
     `Failed to parse the "typescript-eslint/${configName}" config.`,
   );
 
-  const rulesList: string[] = [];
+  const ruleSet = new Set<string>();
 
   for (const config of configArray) {
     const { rules } = config;
@@ -105,12 +87,12 @@ function getTypeScriptESLintConfigRules(configName: string): readonly string[] {
 
     for (const [key, value] of Object.entries(rules)) {
       if (value === "warn" || value === "error") {
-        rulesList.push(key);
+        ruleSet.add(key);
       }
     }
   }
 
-  return rulesList;
+  return ruleSet;
 }
 
 const IMPORT_RECOMMENDED_RULES_SET: ReadonlySet<string> = new Set(
@@ -222,86 +204,108 @@ const PARENT_CONFIG_LINKS = {
 
 // -------------------------------------------------------------------------------------------------
 
-let valid = true;
+interface RuleSection {
+  readonly configName: string;
+  readonly headerTitle: string;
+  readonly pluginURL: string;
+  readonly ruleURL: string;
+  readonly upstreamImport: unknown;
+}
+
+interface BaseConfig {
+  readonly fileName: string;
+  readonly rules: ReadonlyRecord<string, Readonly<Linter.RuleEntry>>;
+  readonly ruleComments: ReadonlyMap<string, string>;
+}
+
+interface RowDetails {
+  readonly enabled: boolean;
+  readonly comments: string;
+  readonly sourceFileLink: string;
+}
+
+const RULE_SECTIONS = [
+  {
+    configName: "eslint",
+    headerTitle: "Core ESLint Rules",
+    pluginURL: "https://eslint.org/docs/latest/rules/",
+    ruleURL: "https://eslint.org/docs/latest/rules/__RULE_NAME__",
+    upstreamImport: esLintJS,
+  },
+  {
+    configName: "typescript-eslint",
+    headerTitle: "`@typescript-eslint` Rules",
+    pluginURL: "https://typescript-eslint.io/rules/",
+    ruleURL: "https://typescript-eslint.io/rules/__RULE_NAME__/",
+    upstreamImport: tseslint,
+  },
+  {
+    configName: "import-x",
+    headerTitle: getPluginHeaderTitle("import-x"),
+    pluginURL: "https://github.com/un-ts/eslint-plugin-import-x",
+    ruleURL:
+      "https://github.com/un-ts/eslint-plugin-import-x/blob/master/docs/rules/__RULE_NAME__.md",
+    upstreamImport: esLintPluginImportX,
+  },
+  {
+    configName: "jsdoc",
+    headerTitle: getPluginHeaderTitle("jsdoc"),
+    pluginURL: "https://github.com/gajus/eslint-plugin-jsdoc",
+    ruleURL:
+      "https://github.com/gajus/eslint-plugin-jsdoc/blob/main/docs/rules/__RULE_NAME__.md",
+    upstreamImport: esLintPluginJSDoc,
+  },
+  {
+    configName: "n",
+    headerTitle: getPluginHeaderTitle("n"),
+    pluginURL: "https://github.com/eslint-community/eslint-plugin-n",
+    ruleURL:
+      "https://github.com/eslint-community/eslint-plugin-n/blob/master/docs/rules/__RULE_NAME__.md",
+    upstreamImport: esLintPluginN,
+  },
+  {
+    configName: "perfectionist",
+    headerTitle: getPluginHeaderTitle("perfectionist"),
+    pluginURL: "https://perfectionist.dev/rules",
+    ruleURL: "https://perfectionist.dev/rules/__RULE_NAME__",
+    upstreamImport: esLintPluginPerfectionist,
+  },
+  {
+    configName: "regexp",
+    headerTitle: getPluginHeaderTitle("regexp"),
+    pluginURL: "https://github.com/ota-meshi/eslint-plugin-regexp",
+    ruleURL:
+      "https://github.com/ota-meshi/eslint-plugin-regexp/blob/master/docs/rules/__RULE_NAME__.md",
+    upstreamImport: esLintPluginRegexp,
+  },
+  {
+    configName: "unicorn",
+    headerTitle: getPluginHeaderTitle("unicorn"),
+    pluginURL: "https://github.com/sindresorhus/eslint-plugin-unicorn",
+    ruleURL:
+      "https://github.com/sindresorhus/eslint-plugin-unicorn/blob/main/docs/rules/__RULE_NAME__.md",
+    upstreamImport: esLintPluginUnicorn,
+  },
+  {
+    configName: "complete",
+    headerTitle: getPluginHeaderTitle("complete"),
+    pluginURL: "https://complete-ts.github.io/eslint-plugin-complete",
+    ruleURL:
+      "https://complete-ts.github.io/eslint-plugin-complete/rules/__RULE_NAME__",
+    upstreamImport: esLintPluginComplete,
+  },
+] as const satisfies readonly RuleSection[];
 
 if (import.meta.main) {
   await setReadmeRules(false);
 }
 
 export async function setReadmeRules(quiet: boolean): Promise<void> {
-  let rulesTable = "";
-
-  rulesTable += await getMarkdownRuleSection(
-    "eslint",
-    "Core ESLint Rules",
-    "https://eslint.org/docs/latest/rules/",
-    "https://eslint.org/docs/latest/rules/__RULE_NAME__",
-    esLintJS,
+  const sections = await mapAsync(
+    RULE_SECTIONS,
+    async (ruleSection) => await getMarkdownRuleSection(ruleSection),
   );
-
-  rulesTable += await getMarkdownRuleSection(
-    "typescript-eslint",
-    "`@typescript-eslint` Rules",
-    "https://typescript-eslint.io/rules/",
-    "https://typescript-eslint.io/rules/__RULE_NAME__/",
-    tseslint,
-  );
-
-  rulesTable += await getMarkdownRuleSection(
-    "import-x",
-    getPluginHeaderTitle("import-x"),
-    "https://github.com/un-ts/eslint-plugin-import-x",
-    "https://github.com/un-ts/eslint-plugin-import-x/blob/master/docs/rules/__RULE_NAME__.md",
-    esLintPluginImportX,
-  );
-
-  rulesTable += await getMarkdownRuleSection(
-    "jsdoc",
-    getPluginHeaderTitle("jsdoc"),
-    "https://github.com/gajus/eslint-plugin-jsdoc",
-    "https://github.com/gajus/eslint-plugin-jsdoc/blob/main/docs/rules/__RULE_NAME__.md",
-    esLintPluginJSDoc,
-  );
-
-  rulesTable += await getMarkdownRuleSection(
-    "n",
-    getPluginHeaderTitle("n"),
-    "https://github.com/eslint-community/eslint-plugin-n",
-    "https://github.com/eslint-community/eslint-plugin-n/blob/master/docs/rules/__RULE_NAME__.md",
-    esLintPluginN,
-  );
-
-  rulesTable += await getMarkdownRuleSection(
-    "perfectionist",
-    getPluginHeaderTitle("perfectionist"),
-    "https://perfectionist.dev/rules",
-    "https://perfectionist.dev/rules/__RULE_NAME__",
-    esLintPluginPerfectionist,
-  );
-
-  rulesTable += await getMarkdownRuleSection(
-    "regexp",
-    getPluginHeaderTitle("regexp"),
-    "https://github.com/ota-meshi/eslint-plugin-regexp",
-    "https://github.com/ota-meshi/eslint-plugin-regexp/blob/master/docs/rules/__RULE_NAME__.md",
-    esLintPluginRegexp,
-  );
-
-  rulesTable += await getMarkdownRuleSection(
-    "unicorn",
-    getPluginHeaderTitle("unicorn"),
-    "https://github.com/sindresorhus/eslint-plugin-unicorn",
-    "https://github.com/sindresorhus/eslint-plugin-unicorn/blob/main/docs/rules/__RULE_NAME__.md",
-    esLintPluginUnicorn,
-  );
-
-  rulesTable += await getMarkdownRuleSection(
-    "complete",
-    getPluginHeaderTitle("complete"),
-    "https://complete-ts.github.io/eslint-plugin-complete",
-    "https://complete-ts.github.io/eslint-plugin-complete/rules/__RULE_NAME__",
-    esLintPluginComplete,
-  );
+  const rulesTable = sections.map((section) => section.markdown).join("");
 
   await setMarkdownContentInsideHTMLMarker(
     README_PATH,
@@ -310,8 +314,11 @@ export async function setReadmeRules(quiet: boolean): Promise<void> {
     PACKAGE_ROOT,
   );
 
-  if (!valid) {
-    throw new Error("One or more rules were missing or invalid.");
+  const problems = sections.flatMap((section) => section.problems);
+  if (problems.length > 0) {
+    throw new Error(
+      `One or more rules were missing or invalid:\n${problems.join("\n")}`,
+    );
   }
 
   if (!quiet) {
@@ -323,84 +330,93 @@ function getPluginHeaderTitle(pluginName: string): string {
   return `\`eslint-plugin-${pluginName}\` Rules`;
 }
 
-async function getMarkdownRuleSection(
-  configName: string,
-  headerTitle: string,
-  pluginURL: string,
-  ruleURL: string,
-  upstreamImport: unknown,
-): Promise<string> {
-  let markdownOutput = getMarkdownHeader(headerTitle, pluginURL);
+async function getMarkdownRuleSection(ruleSection: RuleSection): Promise<{
+  readonly markdown: string;
+  readonly problems: readonly string[];
+}> {
+  const { configName, headerTitle, pluginURL, ruleURL, upstreamImport } =
+    ruleSection;
+  const header = getMarkdownHeader(headerTitle, pluginURL);
 
   // The only config that we use an upstream config with is "eslint-plugin-complete" in order to
   // avoid rule duplication.
-  let baseRules: Record<string, Linter.RuleEntry>;
-  let baseConfigFileName: string | undefined;
-  let baseConfigPath: string | undefined;
   if (configName === "complete") {
-    baseRules = esLintPluginComplete.rules as unknown as Record<
-      string,
-      Linter.RuleEntry
-    >;
-  } else {
-    baseConfigFileName = `base-${configName}.js`;
-    baseConfigPath = path.join(BASE_CONFIGS_PATH, baseConfigFileName);
-    const baseConfigURL = url.pathToFileURL(baseConfigPath).toString();
-    const baseConfig: unknown = await import(baseConfigURL);
+    const ruleNames = Object.keys(esLintPluginComplete.rules).toSorted();
+    const rows = ruleNames.map((ruleName) =>
+      getMarkdownTableRow(ruleName, ruleURL, {
+        enabled: true,
+        comments: "",
+        sourceFileLink: "",
+      }),
+    );
 
-    if (!isObject(baseConfig)) {
-      throw new Error(`Failed to parse the base config: ${baseConfigPath}`);
-    }
-
-    const values = Object.values(baseConfig);
-    if (values.length !== 1) {
-      throw new Error(
-        `The "${baseConfigURL}" file has more than one export: ${values.length}`,
-      );
-    }
-
-    const firstExport = values[0];
-    if (!isArray(firstExport)) {
-      throw new Error(
-        `The first export was not an array from: ${baseConfigPath}`,
-      );
-    }
-
-    const firstConfig = firstExport[0];
-    if (!isObject(firstConfig)) {
-      throw new Error(
-        `The first config was not an object from: ${baseConfigPath}`,
-      );
-    }
-
-    const { rules } = firstConfig;
-    if (!isObject(rules)) {
-      throw new Error(`The rules was not an object from: ${baseConfigPath}`);
-    }
-
-    baseRules = rules as Record<string, Linter.RuleEntry>;
-    auditBaseConfigRules(configName, upstreamImport, baseRules);
+    return {
+      markdown: header + rows.join(""),
+      problems: [],
+    };
   }
 
-  const alphabeticalRuleNames = Object.keys(baseRules).toSorted();
-  for (const ruleName of alphabeticalRuleNames) {
-    const rule = baseRules[ruleName];
-    assertDefined(rule, `Failed to find base rule: ${ruleName}`);
+  const baseConfig = await getBaseConfig(configName);
+  const problems = auditBaseConfigRules(
+    configName,
+    upstreamImport,
+    baseConfig.rules,
+  );
 
-    const baseConfigText =
-      // eslint-disable-next-line no-await-in-loop
-      baseConfigPath === undefined ? undefined : await readFile(baseConfigPath);
+  const ruleNames = Object.keys(baseConfig.rules).toSorted();
+  const rows = ruleNames.map((ruleName) =>
+    getMarkdownTableRow(ruleName, ruleURL, getRowDetails(ruleName, baseConfig)),
+  );
 
-    markdownOutput += getMarkdownTableRow(
-      ruleName,
-      rule,
-      ruleURL,
-      baseConfigText,
-      baseConfigFileName,
+  return {
+    markdown: header + rows.join(""),
+    problems,
+  };
+}
+
+async function getBaseConfig(configName: string): Promise<BaseConfig> {
+  const fileName = `base-${configName}.js`;
+  const baseConfigPath = path.join(BASE_CONFIGS_PATH, fileName);
+  const baseConfigURL = url.pathToFileURL(baseConfigPath).toString();
+  const baseConfig: unknown = await import(baseConfigURL);
+
+  if (!isObject(baseConfig)) {
+    throw new Error(`Failed to parse the base config: ${baseConfigPath}`);
+  }
+
+  const values = Object.values(baseConfig);
+  if (values.length !== 1) {
+    throw new Error(
+      `The "${baseConfigURL}" file has more than one export: ${values.length}`,
     );
   }
 
-  return markdownOutput;
+  const firstExport = values[0];
+  if (!isArray(firstExport)) {
+    throw new Error(
+      `The first export was not an array from: ${baseConfigPath}`,
+    );
+  }
+
+  const firstConfig = firstExport[0];
+  if (!isObject(firstConfig)) {
+    throw new Error(
+      `The first config was not an object from: ${baseConfigPath}`,
+    );
+  }
+
+  const { rules } = firstConfig;
+  if (!isObject(rules)) {
+    throw new Error(`The rules was not an object from: ${baseConfigPath}`);
+  }
+
+  const baseConfigText = await readFile(baseConfigPath);
+
+  return {
+    fileName,
+    rules: rules as ReadonlyRecord<string, Readonly<Linter.RuleEntry>>,
+    ruleComments: getRuleCommentsMap(baseConfigText),
+  };
 }
 
 /**
@@ -410,13 +426,14 @@ async function getMarkdownRuleSection(
 function auditBaseConfigRules(
   configName: string,
   upstreamImport: unknown,
-  baseRules: ReadonlyRecord<string, Linter.RuleEntry>,
-) {
+  baseRules: ReadonlyRecord<string, Readonly<Linter.RuleEntry>>,
+): readonly string[] {
   if (!isObject(upstreamImport)) {
     throw new Error(`Failed to parse the import for: ${configName}`);
   }
 
   const allRules = getAllRulesFromImport(configName, upstreamImport);
+  const problems: string[] = [];
 
   // Go through every upstream rule.
   for (const ruleName of allRules) {
@@ -425,8 +442,7 @@ function auditBaseConfigRules(
       continue;
     }
 
-    valid = false;
-    console.warn(`Failed to find a rule in the base config: ${ruleName}`);
+    problems.push(`Failed to find a rule in the base config: ${ruleName}`);
   }
 
   // Also do the inverted check, which confirms that no deprecated rules are turned on.
@@ -435,11 +451,12 @@ function auditBaseConfigRules(
       continue;
     }
 
-    valid = false;
-    console.warn(
+    problems.push(
       `Failed to find a rule in the upstream configuration (probably due to deprecation): ${ruleName}`,
     );
   }
+
+  return problems;
 }
 
 function getAllRulesFromImport(
@@ -545,7 +562,10 @@ function getMarkdownHeader(headerTitle: string, headerLink: string): string {
 `;
 }
 
-function getRuleEnabled(ruleName: string, rule: Linter.RuleEntry): boolean {
+function getRuleEnabled(
+  ruleName: string,
+  rule: Readonly<Linter.RuleEntry>,
+): boolean {
   const severity = getRuleSeverity(ruleName, rule);
 
   if (severity !== "error" && severity !== "warn" && severity !== "off") {
@@ -557,7 +577,10 @@ function getRuleEnabled(ruleName: string, rule: Linter.RuleEntry): boolean {
   return severity !== "off";
 }
 
-function getRuleSeverity(ruleName: string, rule: Linter.RuleEntry): string {
+function getRuleSeverity(
+  ruleName: string,
+  rule: Readonly<Linter.RuleEntry>,
+): string {
   if (typeof rule === "string") {
     return rule;
   }
@@ -679,8 +702,8 @@ function getParentConfigs(ruleName: string): readonly ParentConfig[] {
 
 function getRuleComments(
   ruleName: string,
-  rule: Linter.RuleEntry,
-  baseJSText: string,
+  rule: Readonly<Linter.RuleEntry>,
+  ruleComments: ReadonlyMap<string, string>,
 ): string {
   if (rule === "off" && isRuleHandledByTypeScriptCompiler(ruleName)) {
     return "Disabled because this is [handled by the TypeScript compiler](https://github.com/typescript-eslint/typescript-eslint/blob/main/packages/eslint-plugin/src/configs/eslint-recommended.ts).";
@@ -690,11 +713,17 @@ function getRuleComments(
     return "Disabled because this is [handled by Prettier](https://github.com/prettier/eslint-config-prettier/blob/main/index.js).";
   }
 
-  // Parse the file to get the AST and extract all comments
+  return ruleComments.get(ruleName) ?? "";
+}
+
+/** Maps each rule name to the block comment directly above it in the base config. */
+function getRuleCommentsMap(baseJSText: string): ReadonlyMap<string, string> {
   const { comments } = parse(baseJSText, {
     comment: true, // Needed to extract comments.
     range: true, // Needed to find where the comment ends.
   });
+
+  const ruleComments = new Map<string, string>();
 
   for (const comment of comments) {
     if (comment.type !== AST_TOKEN_TYPES.Block) {
@@ -707,7 +736,7 @@ function getRuleComments(
     const colonIndex = lineWithNoQuotes.indexOf(":");
     const lineRuleName = lineWithNoQuotes.slice(0, Math.max(0, colonIndex));
 
-    if (lineRuleName !== ruleName) {
+    if (ruleComments.has(lineRuleName)) {
       continue;
     }
 
@@ -715,10 +744,10 @@ function getRuleComments(
     const commentTrimmedLines = commentLines.map((line) =>
       trimPrefix(line.trim(), "*").trim(),
     );
-    return commentTrimmedLines.join(" ");
+    ruleComments.set(lineRuleName, commentTrimmedLines.join(" "));
   }
 
-  return "";
+  return ruleComments;
 }
 
 function isRuleHandledByTypeScriptCompiler(ruleName: string): boolean {
@@ -754,31 +783,30 @@ function getLineOfCodeStartingAtPos(pos: number, code: string): string {
     : codeStartingAtPos.slice(0, Math.max(0, newlineIndex));
 }
 
+function getRowDetails(ruleName: string, baseConfig: BaseConfig): RowDetails {
+  const rule = baseConfig.rules[ruleName];
+  assertDefined(rule, `Failed to find base rule: ${ruleName}`);
+
+  return {
+    enabled: getRuleEnabled(ruleName, rule),
+    comments: getRuleComments(ruleName, rule, baseConfig.ruleComments),
+    sourceFileLink: `[\`${baseConfig.fileName}\`](https://github.com/complete-ts/complete/blob/main/packages/${PACKAGE_NAME}/src/base/${baseConfig.fileName})`,
+  };
+}
+
 function getMarkdownTableRow(
   ruleName: string,
-  rule: Linter.RuleEntry,
   ruleURL: string,
-  baseConfigText: string | undefined,
-  baseConfigFileName: string | undefined,
+  rowDetails: RowDetails,
 ): string {
   const baseRuleName = trimCharactersUntilLastCharacter(ruleName, "/");
   const filledRuleURL = ruleURL.replace("__RULE_NAME__", baseRuleName);
   const ruleNameWithLink = `[\`${ruleName}\`](${filledRuleURL})`;
-  const enabled =
-    baseConfigText === undefined || getRuleEnabled(ruleName, rule);
   // eslint-disable-next-line complete/require-ascii
-  const enabledEmoji = enabled ? "✅" : "❌";
+  const enabledEmoji = rowDetails.enabled ? "✅" : "❌";
   const parentConfigsLinks = getParentConfigsLinks(ruleName);
-  const ruleComments =
-    baseConfigText === undefined
-      ? ""
-      : getRuleComments(ruleName, rule, baseConfigText);
-  const sourceFileLink =
-    baseConfigFileName === undefined
-      ? ""
-      : `[\`${baseConfigFileName}\`](https://github.com/complete-ts/complete/blob/main/packages/${PACKAGE_NAME}/src/base/${baseConfigFileName})`;
 
-  return `| ${ruleNameWithLink} | ${enabledEmoji} | ${parentConfigsLinks} | ${ruleComments} | ${sourceFileLink}\n`;
+  return `| ${ruleNameWithLink} | ${enabledEmoji} | ${parentConfigsLinks} | ${rowDetails.comments} | ${rowDetails.sourceFileLink}\n`;
 }
 
 function trimCharactersUntilLastCharacter(

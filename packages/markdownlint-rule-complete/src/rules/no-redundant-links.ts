@@ -1,4 +1,5 @@
 import type { MarkdownItBaseToken, Rule } from "markdownlint";
+import { getChildLineNumber, iterateInlineChildren } from "../utils.js";
 
 const noRedundantLinks: Rule = {
   names: ["no-redundant-links"],
@@ -7,32 +8,23 @@ const noRedundantLinks: Rule = {
   tags: ["links"],
   parser: "markdownit",
   function: (params, onError) => {
-    for (const token of params.parsers.markdownit.tokens) {
-      if (token.type !== "inline") {
+    for (const { parent, child, nextSibling } of iterateInlineChildren(
+      params.parsers.markdownit.tokens,
+    )) {
+      if (child.type !== "link_open") {
         continue;
       }
 
-      const { children } = token;
-      if (children === null) {
-        continue;
-      }
-      for (const [i, child] of children.entries()) {
-        if (child.type !== "link_open") {
-          continue;
-        }
-
-        const href = getAttr(child, "href");
-        const textToken = children[i + 1];
-        if (
-          textToken !== undefined
-          && textToken.type === "text"
-          && textToken.content === href
-        ) {
-          onError({
-            lineNumber: getLineNumber(child, token.lineNumber),
-            detail: `Redundant link: [${href}](${href})`,
-          });
-        }
+      const href = getAttr(child, "href");
+      if (
+        nextSibling !== undefined
+        && nextSibling.type === "text"
+        && nextSibling.content === href
+      ) {
+        onError({
+          lineNumber: getChildLineNumber(parent, child),
+          detail: `Redundant link: [${href}](${href})`,
+        });
       }
     }
   },
@@ -50,10 +42,4 @@ function getAttr(token: MarkdownItBaseToken, name: string): string | undefined {
     }
   }
   return undefined;
-}
-
-function getLineNumber(token: object, fallback: number): number {
-  return "lineNumber" in token && typeof token.lineNumber === "number"
-    ? token.lineNumber
-    : fallback;
 }

@@ -1,4 +1,9 @@
 import type { Rule } from "markdownlint";
+import {
+  countNewlines,
+  getChildLineNumber,
+  iterateInlineChildren,
+} from "../utils.js";
 
 const EMOJI_WHITELIST: ReadonlySet<string> = new Set(["\u{2705}", "\u{274C}"]);
 
@@ -8,56 +13,41 @@ const EMOJI_WHITELIST: ReadonlySet<string> = new Set(["\u{2705}", "\u{274C}"]);
  */
 const extendedAscii: Rule = {
   names: ["extended-ascii"],
-  description: "Only extended ASCII characters are allowed",
+  description:
+    "Only printable ASCII characters (and a few whitelisted emoji) are allowed",
   tags: ["accessibility"],
   parser: "markdownit",
   function: (params, onError) => {
-    for (const token of params.parsers.markdownit.tokens) {
-      if (token.type !== "inline") {
+    for (const { parent, child } of iterateInlineChildren(
+      params.parsers.markdownit.tokens,
+    )) {
+      if (child.type !== "text") {
         continue;
       }
 
-      const { children } = token;
-      if (children === null) {
-        continue;
-      }
-
-      for (const child of children) {
-        if (child.type !== "text") {
+      let characterIndex = 0;
+      for (const character of child.content) {
+        if (EMOJI_WHITELIST.has(character)) {
+          characterIndex += character.length;
           continue;
         }
 
-        let characterIndex = 0;
-        for (const character of child.content) {
-          if (EMOJI_WHITELIST.has(character)) {
-            characterIndex += character.length;
-            continue;
-          }
-
-          const codePoint = character.codePointAt(0);
-          if (
-            codePoint !== undefined
-            && codePoint >= 0x20
-            && codePoint <= 0x7e
-          ) {
-            characterIndex += character.length;
-            continue;
-          }
-
-          const lineOffset = (
-            child.content.slice(0, characterIndex).match(/\n/gv) ?? []
-          ).length;
-          const lineNumber = child.lineNumber + lineOffset;
-
-          // Note: range might be tricky here if there are newlines, but for inline tokens it's
-          // usually fine.
-          onError({
-            lineNumber,
-            detail: `Blocked character: '${character}'`,
-          });
-
+        const codePoint = character.codePointAt(0);
+        if (codePoint !== undefined && codePoint >= 0x20 && codePoint <= 0x7e) {
           characterIndex += character.length;
+          continue;
         }
+
+        const lineOffset = countNewlines(
+          child.content.slice(0, characterIndex),
+        );
+
+        onError({
+          lineNumber: getChildLineNumber(parent, child) + lineOffset,
+          detail: `Blocked character: '${character}'`,
+        });
+
+        characterIndex += character.length;
       }
     }
   },

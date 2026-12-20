@@ -8,11 +8,7 @@ const noCodeBlockNewlines: Rule = {
   parser: "markdownit",
   function: (params, onError) => {
     for (const token of params.parsers.markdownit.tokens) {
-      if (
-        token.type !== "fence"
-        // eslint-disable-next-line complete/prefer-is-array
-        || !Array.isArray(token.map)
-      ) {
+      if (token.type !== "fence" || token.map === null) {
         continue;
       }
 
@@ -38,11 +34,7 @@ const noCodeBlockNewlines: Rule = {
       }
 
       const lastContentLine = closingFenceLine - 1;
-      if (
-        lastContentLine === firstContentLine
-        || lastContentLine <= startLine
-        || lastContentLine < firstContentLine
-      ) {
+      if (lastContentLine <= firstContentLine) {
         continue;
       }
 

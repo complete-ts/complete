@@ -1,11 +1,7 @@
 {
   "$schema": "https://raw.githubusercontent.com/complete-ts/complete/main/packages/complete-tsconfig/schemas/tsconfig-strict-schema.json",
 
-  "extends": [
-    "../../complete-tsconfig/tsconfig.base.json",
-    "../../complete-tsconfig/tsconfig.bun.json",
-    "../../../tsconfig.monorepo.json",
-  ],
+  "extends": "../../../tsconfig.monorepo.bun.json",
 
   "include": ["./**/*.ts"],
 }
