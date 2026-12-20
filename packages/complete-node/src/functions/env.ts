@@ -1,7 +1,6 @@
-import { assertDefined } from "complete-common";
 import dotenv from "dotenv";
 import path from "node:path";
-import { packageDirectory } from "package-directory";
+import { getPackageRoot } from "../internal.js";
 import { assertFile } from "./file.js";
 
 /**
@@ -21,11 +20,7 @@ import { assertFile } from "./file.js";
  * @throws If the ".env" file cannot be found.
  */
 export async function getEnv(importMetaDirname: string): Promise<void> {
-  const packageRoot = await packageDirectory({ cwd: importMetaDirname });
-  assertDefined(
-    packageRoot,
-    `Failed to find the package root from the directory of: ${packageRoot}`,
-  );
+  const packageRoot = await getPackageRoot(importMetaDirname);
 
   const envPath = path.join(packageRoot, ".env");
   await assertFile(

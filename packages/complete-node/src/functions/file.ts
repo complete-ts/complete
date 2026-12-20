@@ -77,18 +77,15 @@ export async function deleteFileOrDirectory(
   ...filePaths: readonly string[]
 ): Promise<void> {
   await mapAsync(filePaths, async (filePath) => {
-    // Deleting files that do not exist will throw an error, so we need to explicitly check for
-    // that.
     try {
-      await fs.rm(filePath, { recursive: true });
+      await fs.rm(filePath, {
+        force: true,
+        recursive: true,
+      });
     } catch (error) {
-      // Deleting files that do not exit should be a no-op. ("ENOENT" means "Error NO ENTry".)
-      const isNoEntryError = isObject(error) && error["code"] === "ENOENT";
-      if (!isNoEntryError) {
-        throw new Error(`Failed to delete file or directory: ${filePath}`, {
-          cause: error,
-        });
-      }
+      throw new Error(`Failed to delete file or directory: ${filePath}`, {
+        cause: error,
+      });
     }
   });
 }
@@ -211,7 +208,7 @@ export async function getFileNamesInDirectory(
 }
 
 /**
- * Helper function to synchronously get the path to file, given either a file path, a directory
+ * Helper function to asynchronously get the path to file, given either a file path, a directory
  * path, or `undefined`.
  *
  * @param fileName The name of the file to find.
@@ -222,7 +219,7 @@ export async function getFileNamesInDirectory(
  */
 export async function getFilePath(
   fileName: string,
-  filePathOrDirPath: string | undefined,
+  filePathOrDirPath?: string,
 ): Promise<string> {
   filePathOrDirPath ??= process.cwd(); // eslint-disable-line no-param-reassign
 
@@ -315,7 +312,10 @@ export function isSubdirectoryOf(
 ): boolean {
   const relative = path.relative(parentPath, directoryPath);
   return (
-    relative !== "" && !relative.startsWith("..") && !path.isAbsolute(relative)
+    relative !== ""
+    && relative !== ".."
+    && !relative.startsWith(`..${path.sep}`)
+    && !path.isAbsolute(relative)
   );
 }
 
@@ -334,7 +334,7 @@ export async function makeDirectory(
   try {
     await fs.mkdir(directoryPath, { recursive });
   } catch (error) {
-    throw new Error(`Failed to delete file or directory: ${directoryPath}`, {
+    throw new Error(`Failed to create directory: ${directoryPath}`, {
       cause: error,
     });
   }
@@ -447,7 +447,7 @@ export async function renameFileOrDirectory(
     await fs.rename(srcPath, dstPath);
   } catch (error) {
     // https://stackoverflow.com/questions/43206198/what-does-the-exdev-cross-device-link-not-permitted-error-mean
-    if (error instanceof Error && "code" in error && error.code === "EXDEV") {
+    if (isObject(error) && error["code"] === "EXDEV") {
       try {
         await fs.cp(srcPath, dstPath, { recursive: true });
         await fs.rm(srcPath, { recursive: true });
@@ -501,7 +501,6 @@ export async function touch(filePath: string): Promise<void> {
   }
 
   try {
-    await fs.access(filePath);
     const now = new Date();
     await fs.utimes(filePath, now, now);
   } catch (error) {

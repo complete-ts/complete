@@ -21,6 +21,7 @@ import { ReadonlySet } from "../types/ReadonlySet.js";
  *                   random integer. For example, a min of 1, a max of 4, and an exceptions array of
  *                   `[2]` would cause the function to return either 1, 3, or 4. Default is an empty
  *                   array.
+ * @throws If every integer in the range is an exception.
  */
 export function getRandomInt(
   min: number,
@@ -39,10 +40,27 @@ export function getRandomInt(
   }
 
   const exceptionsSet = new ReadonlySet(exceptions);
+  const numIntegersInRange = max - min + 1;
+  let numExceptionsInRange = 0;
+  for (const exception of exceptionsSet) {
+    if (
+      Number.isSafeInteger(exception)
+      && exception >= min
+      && exception <= max
+    ) {
+      numExceptionsInRange++;
+    }
+  }
+
+  if (numExceptionsInRange >= numIntegersInRange) {
+    throw new Error(
+      `Failed to get a random integer between ${min} and ${max} since every integer in the range is an exception.`,
+    );
+  }
 
   let randomInt: number;
   do {
-    randomInt = Math.floor(Math.random() * (max - min + 1)) + min;
+    randomInt = Math.floor(Math.random() * numIntegersInRange) + min;
   } while (exceptionsSet.has(randomInt));
 
   return randomInt;

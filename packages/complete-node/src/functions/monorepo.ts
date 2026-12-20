@@ -4,7 +4,7 @@
  * @module
  */
 
-import { assertDefined, mapAsync } from "complete-common";
+import { filterAsync, mapAsync } from "complete-common";
 import os from "node:os";
 import path from "node:path";
 import {
@@ -86,16 +86,8 @@ export async function fixMonorepoPackageDistDirectory(
   const filePathsWithExtension = filePaths.filter((filePath) =>
     filePath.endsWith(extension),
   );
-  const filesContents = await mapAsync(
-    filePathsWithExtension,
-    async (filePath) => await readFile(filePath),
-  );
-  await mapAsync(filePathsWithExtension, async (filePath, i) => {
-    const fileContents = filesContents[i];
-    assertDefined(
-      fileContents,
-      `Failed to get the file contents at index: ${i}`,
-    );
+  await mapAsync(filePathsWithExtension, async (filePath) => {
+    const fileContents = await readFile(filePath);
     const newFileContents = fileContents.replaceAll("../../src/", "src/");
     await writeFile(filePath, newFileContents);
   });
@@ -129,20 +121,13 @@ export async function getMonorepoPackageNames(
     return directoryNames;
   }
 
-  const hasScriptArray = await mapAsync(
-    directoryNames,
-    async (directoryName) => {
-      const packageJSONPath = path.join(
-        packagesPath,
-        directoryName,
-        "package.json",
-      );
-      const exists = await isFile(packageJSONPath);
-      return (
-        exists && (await packageJSONHasScript(packageJSONPath, scriptName))
-      );
-    },
-  );
-
-  return directoryNames.filter((_package, i) => hasScriptArray[i] === true);
+  return await filterAsync(directoryNames, async (directoryName) => {
+    const packageJSONPath = path.join(
+      packagesPath,
+      directoryName,
+      "package.json",
+    );
+    const exists = await isFile(packageJSONPath);
+    return exists && (await packageJSONHasScript(packageJSONPath, scriptName));
+  });
 }

@@ -28,7 +28,8 @@
   "scripts": {
     "build": "bun ./scripts/build.ts",
     "docs": "typedoc",
-    "lint": "bun ./scripts/lint.ts"
+    "lint": "bun ./scripts/lint.ts",
+    "test": "bun test ./tests"
   },
   "dependencies": {
     "bumpp": "catalog:",

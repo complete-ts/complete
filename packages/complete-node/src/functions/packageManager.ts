@@ -22,6 +22,23 @@ const PACKAGE_MANAGER_LOCK_FILE_NAMES: readonly string[] = Object.values(
   PACKAGE_MANAGER_TO_LOCK_FILE_NAME,
 );
 
+const PACKAGE_MANAGER_ADD_COMMANDS = {
+  [PackageManager.npm]: (dependency: string) =>
+    `npm install ${dependency} --save`,
+  [PackageManager.yarn]: (dependency: string) => `yarn add ${dependency}`,
+  [PackageManager.pnpm]: (dependency: string) => `pnpm add ${dependency}`,
+  [PackageManager.bun]: (dependency: string) => `bun add ${dependency}`,
+} as const satisfies Record<PackageManager, (dependency: string) => string>;
+
+const PACKAGE_MANAGER_ADD_DEV_COMMANDS = {
+  [PackageManager.npm]: (dependency: string) =>
+    `npm install ${dependency} --save-dev`,
+  [PackageManager.yarn]: (dependency: string) => `yarn add ${dependency} --dev`,
+  [PackageManager.pnpm]: (dependency: string) =>
+    `pnpm add ${dependency} --save-dev`,
+  [PackageManager.bun]: (dependency: string) => `bun add ${dependency} --dev`,
+} as const satisfies Record<PackageManager, (dependency: string) => string>;
+
 const PACKAGE_MANAGER_EXEC_COMMANDS = {
   [PackageManager.npm]: "npx",
   [PackageManager.yarn]: "npx",
@@ -44,23 +61,7 @@ export function getPackageManagerAddCommand(
   packageManager: PackageManager,
   dependency: string,
 ): string {
-  switch (packageManager) {
-    case PackageManager.npm: {
-      return `npm install ${dependency} --save`;
-    }
-
-    case PackageManager.yarn: {
-      return `yarn add ${dependency}`;
-    }
-
-    case PackageManager.pnpm: {
-      return `pnpm add ${dependency}`;
-    }
-
-    case PackageManager.bun: {
-      return `bun add ${dependency}`;
-    }
-  }
+  return PACKAGE_MANAGER_ADD_COMMANDS[packageManager](dependency);
 }
 
 /**
@@ -71,23 +72,7 @@ export function getPackageManagerAddDevCommand(
   packageManager: PackageManager,
   dependency: string,
 ): string {
-  switch (packageManager) {
-    case PackageManager.npm: {
-      return `npm install ${dependency} --save-dev`;
-    }
-
-    case PackageManager.yarn: {
-      return `yarn add ${dependency} --dev`;
-    }
-
-    case PackageManager.pnpm: {
-      return `pnpm add ${dependency} --save-dev`;
-    }
-
-    case PackageManager.bun: {
-      return `bun add ${dependency} --dev`;
-    }
-  }
+  return PACKAGE_MANAGER_ADD_DEV_COMMANDS[packageManager](dependency);
 }
 
 /**
@@ -112,13 +97,10 @@ export async function getPackageManagerForProject(
   const packageManagers = await getPackageManagersForProject(packageRoot);
 
   switch (packageManagers.length) {
-    case 0: {
-      return undefined;
-    }
-
+    case 0:
     case 1: {
-      // eslint-disable-next-line @typescript-eslint/no-non-null-assertion
-      return packageManagers[0]!;
+      const [packageManager] = packageManagers;
+      return packageManager;
     }
 
     default: {

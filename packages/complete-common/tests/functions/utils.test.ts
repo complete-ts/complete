@@ -1,4 +1,4 @@
-import { deepStrictEqual, strictEqual } from "node:assert/strict";
+import { deepStrictEqual, strictEqual, throws } from "node:assert/strict";
 import { describe, test } from "node:test";
 import { assertDefined, assertNotNull } from "../../src/functions/assert.js";
 import {
@@ -905,5 +905,23 @@ describe("parseIntSafe", () => {
       const result = parseIntSafe("-01");
       strictEqual(result, -1);
     });
+  });
+});
+
+describe("non-positive increment", () => {
+  test("eRange should throw with an increment of 0", () => {
+    throws(() => [...eRange(0, 3, 0)]);
+  });
+
+  test("eRange should throw with a negative increment", () => {
+    throws(() => [...eRange(3, 0, -1)]);
+  });
+
+  test("iRange should throw with an increment of 0", () => {
+    throws(() => [...iRange(0, 3, 0)]);
+  });
+
+  test("iRange should throw with a negative increment", () => {
+    throws(() => [...iRange(3, 0, -1)]);
   });
 });

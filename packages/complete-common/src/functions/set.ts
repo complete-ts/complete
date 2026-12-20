@@ -63,13 +63,7 @@ export function objectKeysToSet<K extends PropertyKey, V>(
 export function objectValuesToSet<K extends PropertyKey, V>(
   object: Record<K, V>,
 ): ReadonlySet<V> {
-  const set = new Set<V>();
-
-  for (const key of Object.values(object)) {
-    set.add(key as V);
-  }
-
-  return set;
+  return new Set(Object.values<V>(object));
 }
 
 /**

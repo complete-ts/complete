@@ -1,30 +1,21 @@
-import { lintCommands, readFile, writeFile } from "complete-node";
+import { assertGeneratedFilesUnchanged, lintCommands } from "complete-node";
 import path from "node:path";
 import { setReadmeRules } from "./docs.js";
 
-const PACKAGE_ROOT = path.resolve(import.meta.dirname, "..");
+const README_PATH = path.resolve(import.meta.dirname, "..", "website-root.md");
 
 await lintCommands(import.meta.dirname, [
   "tsc --noEmit",
   "tsc --noEmit --project ./scripts/tsconfig.json",
   "eslint",
-  // eslint-disable-next-line unicorn/prefer-top-level-await
-  ["checkDocs", checkDocs(PACKAGE_ROOT)],
+  [
+    "checkDocs",
+    assertGeneratedFilesUnchanged(
+      [README_PATH],
+      async () => {
+        await setReadmeRules(true);
+      },
+      "bun run docs",
+    ),
+  ],
 ]);
-
-async function checkDocs(packageRoot: string) {
-  const readmePath = path.join(packageRoot, "website-root.md");
-  const oldFileContents = await readFile(readmePath);
-
-  await setReadmeRules(true);
-
-  const newFileContents = await readFile(readmePath);
-  if (oldFileContents === newFileContents) {
-    return;
-  }
-
-  await writeFile(readmePath, oldFileContents);
-  throw new Error(
-    `The "docs.ts" script changed the "${readmePath}" file. Run: "bun run docs`,
-  );
-}

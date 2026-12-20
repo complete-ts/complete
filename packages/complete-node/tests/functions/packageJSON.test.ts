@@ -1,0 +1,165 @@
+import { deepStrictEqual, equal, rejects } from "node:assert/strict";
+import { describe, test } from "node:test";
+import {
+  getPackageJSONDependencies,
+  getPackageJSONField,
+  getPackageJSONFieldMandatory,
+  getPackageJSONScripts,
+  getPackageJSONVersion,
+  packageJSONHasCatalog,
+  packageJSONHasDependency,
+  packageJSONHasScript,
+} from "../../src/functions/packageJSON.js";
+
+const PACKAGE_JSON = {
+  dependencies: {
+    bar: "1.0.0",
+  },
+  devDependencies: {
+    baz: "2.0.0",
+  },
+  name: "foo",
+  private: true,
+  scripts: {
+    build: "tsc",
+  },
+  version: "1.2.3",
+} as const;
+
+describe("getPackageJSONDependencies", () => {
+  test("should get the dependencies by default", async () => {
+    deepStrictEqual(await getPackageJSONDependencies(PACKAGE_JSON), {
+      bar: "1.0.0",
+    });
+  });
+
+  test("should get a specific dependency type", async () => {
+    deepStrictEqual(
+      await getPackageJSONDependencies(PACKAGE_JSON, "devDependencies"),
+      { baz: "2.0.0" },
+    );
+  });
+
+  test("should return undefined for a missing dependency type", async () => {
+    equal(
+      await getPackageJSONDependencies(PACKAGE_JSON, "peerDependencies"),
+      undefined,
+    );
+  });
+
+  test("should throw for invalid dependencies", async () => {
+    await rejects(getPackageJSONDependencies({ dependencies: "foo" }));
+    await rejects(
+      getPackageJSONDependencies({
+        dependencies: {
+          foo: 1,
+        },
+      }),
+    );
+  });
+});
+
+describe("getPackageJSONField", () => {
+  test("should get a string field", async () => {
+    equal(await getPackageJSONField(PACKAGE_JSON, "name"), "foo");
+  });
+
+  test("should return undefined for a missing field", async () => {
+    equal(await getPackageJSONField(PACKAGE_JSON, "description"), undefined);
+  });
+
+  test("should throw for a non-string field", async () => {
+    await rejects(getPackageJSONField(PACKAGE_JSON, "private"));
+  });
+});
+
+describe("getPackageJSONFieldMandatory", () => {
+  test("should get a string field", async () => {
+    equal(await getPackageJSONFieldMandatory(PACKAGE_JSON, "name"), "foo");
+  });
+
+  test("should throw for a missing field", async () => {
+    await rejects(getPackageJSONFieldMandatory(PACKAGE_JSON, "description"));
+  });
+});
+
+describe("getPackageJSONScripts", () => {
+  test("should get the scripts", async () => {
+    deepStrictEqual(await getPackageJSONScripts(PACKAGE_JSON), {
+      build: "tsc",
+    });
+  });
+
+  test("should return undefined if there are no scripts", async () => {
+    equal(await getPackageJSONScripts({}), undefined);
+  });
+
+  test("should throw for invalid scripts", async () => {
+    await rejects(getPackageJSONScripts({ scripts: [] }));
+    await rejects(
+      getPackageJSONScripts({
+        scripts: {
+          build: 1,
+        },
+      }),
+    );
+  });
+});
+
+describe("getPackageJSONVersion", () => {
+  test("should get the version", async () => {
+    equal(await getPackageJSONVersion(PACKAGE_JSON), "1.2.3");
+  });
+
+  test("should throw for a missing version", async () => {
+    await rejects(getPackageJSONVersion({}));
+  });
+});
+
+describe("packageJSONHasCatalog", () => {
+  test("should return true if there is a catalog", async () => {
+    equal(
+      await packageJSONHasCatalog({
+        workspaces: {
+          catalog: {},
+          packages: ["packages/*"],
+        },
+      }),
+      true,
+    );
+  });
+
+  test("should return false if there is no catalog", async () => {
+    equal(await packageJSONHasCatalog(PACKAGE_JSON), false);
+    equal(await packageJSONHasCatalog({ workspaces: ["packages/*"] }), false);
+  });
+});
+
+describe("packageJSONHasDependency", () => {
+  test("should find a dependency", async () => {
+    equal(await packageJSONHasDependency(PACKAGE_JSON, "bar"), true);
+    equal(
+      await packageJSONHasDependency(PACKAGE_JSON, "baz", "devDependencies"),
+      true,
+    );
+  });
+
+  test("should not find a missing dependency", async () => {
+    equal(await packageJSONHasDependency(PACKAGE_JSON, "baz"), false);
+    equal(
+      await packageJSONHasDependency(PACKAGE_JSON, "bar", "peerDependencies"),
+      false,
+    );
+  });
+});
+
+describe("packageJSONHasScript", () => {
+  test("should find a script", async () => {
+    equal(await packageJSONHasScript(PACKAGE_JSON, "build"), true);
+  });
+
+  test("should not find a missing script", async () => {
+    equal(await packageJSONHasScript(PACKAGE_JSON, "lint"), false);
+    equal(await packageJSONHasScript({}, "build"), false);
+  });
+});

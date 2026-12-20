@@ -1,12 +1,17 @@
 /* eslint-disable complete/require-ascii */
 
-import { equal } from "node:assert/strict";
+import { deepStrictEqual, equal, throws } from "node:assert/strict";
 import { describe, test } from "node:test";
 import {
   hasDiacritic,
   hasEmoji,
   isASCII,
   isKebabCase,
+  normalizeString,
+  parseSemanticVersion,
+  removeLinesBetweenMarkers,
+  satisfiesSemanticVersion,
+  setContentInsideHTMLMarker,
   titleCaseToKebabCase,
   trimPrefix,
   trimSuffix,
@@ -208,5 +213,145 @@ describe("trimSuffix", () => {
     equal(trimSuffix("foo", "oo"), "f");
     equal(trimSuffix("foo", "foo"), "");
     equal(trimSuffix("foo", "1foo"), "foo");
+  });
+});
+
+describe("normalizeString", () => {
+  test("should remove leading and trailing whitespace", () => {
+    equal(normalizeString("  foo  "), "foo");
+  });
+
+  test("should remove non-printable characters", () => {
+    equal(normalizeString("foo\u{200B}bar"), "foobar");
+  });
+
+  test("should normalize spaces", () => {
+    equal(normalizeString("foo\u{A0}bar\u{2003}baz"), "foo bar baz");
+  });
+
+  test("should normalize line and paragraph separators to newlines", () => {
+    equal(normalizeString("foo\u{2028}bar\u{2029}baz"), "foo\nbar\nbaz");
+  });
+
+  test("should not modify a normal string", () => {
+    equal(normalizeString("foo bar"), "foo bar");
+  });
+});
+
+describe("parseSemanticVersion", () => {
+  test("should parse a version", () => {
+    deepStrictEqual(parseSemanticVersion("1.2.3"), {
+      majorVersion: 1,
+      minorVersion: 2,
+      patchVersion: 3,
+    });
+  });
+
+  test("should parse a version with a leading v", () => {
+    deepStrictEqual(parseSemanticVersion("v10.20.30"), {
+      majorVersion: 10,
+      minorVersion: 20,
+      patchVersion: 30,
+    });
+  });
+
+  test("should parse a version with a prerelease suffix", () => {
+    deepStrictEqual(parseSemanticVersion("1.2.3-dev.0"), {
+      majorVersion: 1,
+      minorVersion: 2,
+      patchVersion: 3,
+    });
+  });
+
+  test("should return undefined for invalid versions", () => {
+    equal(parseSemanticVersion(""), undefined);
+    equal(parseSemanticVersion("1.2"), undefined);
+    equal(parseSemanticVersion("foo"), undefined);
+    equal(parseSemanticVersion("a1.2.3"), undefined);
+  });
+});
+
+describe("satisfiesSemanticVersion", () => {
+  test("should return true for equal versions", () => {
+    equal(satisfiesSemanticVersion("1.2.3", "1.2.3"), true);
+  });
+
+  test("should return true for greater versions", () => {
+    equal(satisfiesSemanticVersion("2.0.0", "1.9.9"), true);
+    equal(satisfiesSemanticVersion("1.3.0", "1.2.9"), true);
+    equal(satisfiesSemanticVersion("1.2.4", "1.2.3"), true);
+  });
+
+  test("should return false for lesser versions", () => {
+    equal(satisfiesSemanticVersion("0.9.9", "1.0.0"), false);
+    equal(satisfiesSemanticVersion("1.1.9", "1.2.0"), false);
+    equal(satisfiesSemanticVersion("1.2.2", "1.2.3"), false);
+  });
+
+  test("should throw for invalid versions", () => {
+    throws(() => satisfiesSemanticVersion("foo", "1.0.0"));
+    throws(() => satisfiesSemanticVersion("1.0.0", "foo"));
+  });
+});
+
+describe("removeLinesBetweenMarkers", () => {
+  test("should remove the lines between the markers and the markers", () => {
+    const string = [
+      "line1",
+      "# @foo-start",
+      "line2",
+      "line3",
+      "# @foo-end",
+      "line4",
+    ].join("\n");
+    equal(removeLinesBetweenMarkers(string, "@foo"), "line1\nline4");
+  });
+
+  test("should not modify a string without markers", () => {
+    equal(removeLinesBetweenMarkers("line1\nline2", "@foo"), "line1\nline2");
+  });
+
+  test("should handle multiple marker blocks", () => {
+    const string = [
+      "a",
+      "@foo-start",
+      "b",
+      "@foo-end",
+      "c",
+      "@foo-start",
+      "d",
+      "@foo-end",
+      "e",
+    ].join("\n");
+    equal(removeLinesBetweenMarkers(string, "@foo"), "a\nc\ne");
+  });
+});
+
+describe("setContentInsideHTMLMarker", () => {
+  const original = "before\n<!-- FOO -->\nold\n<!-- /FOO -->\nafter";
+
+  test("should replace the content between the markers", () => {
+    equal(
+      setContentInsideHTMLMarker(original, "new", "FOO"),
+      "before\n<!-- FOO -->\nnew\n<!-- /FOO -->\nafter",
+    );
+  });
+
+  test("should handle empty text", () => {
+    equal(
+      setContentInsideHTMLMarker(original, "", "FOO"),
+      "before\n<!-- FOO -->\n<!-- /FOO -->\nafter",
+    );
+  });
+
+  test("should throw if a marker is missing", () => {
+    throws(() => setContentInsideHTMLMarker("<!-- FOO -->", "new", "FOO"));
+    throws(() => setContentInsideHTMLMarker("<!-- /FOO -->", "new", "FOO"));
+  });
+
+  test("should throw if the markers are in the wrong order", () => {
+    throws(() =>
+      setContentInsideHTMLMarker("<!-- /FOO -->\n<!-- FOO -->", "new", "FOO"),
+    );
   });
 });

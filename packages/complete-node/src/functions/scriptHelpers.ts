@@ -7,8 +7,7 @@
 /* eslint-disable perfectionist/sort-modules */
 
 import {
-  assertDefined,
-  assertObject,
+  filterMapAsync,
   getElapsedSeconds,
   includesAny,
   isObject,
@@ -17,10 +16,11 @@ import {
 import { ExecaError, ExecaSyncError } from "execa";
 import { Listr } from "listr2";
 import path from "node:path";
-import { packageDirectory } from "package-directory";
+import { getPackageRoot } from "../internal.js";
 import { $q } from "./execa.js";
 import { deleteFileOrDirectory, isFile } from "./file.js";
-import { readFile } from "./readWrite.js";
+import { getPackageJSON } from "./packageJSON.js";
+import { readFile, writeFile } from "./readWrite.js";
 import { isBunRuntime } from "./runtime.js";
 import { getArgs } from "./utils.js";
 
@@ -135,11 +135,7 @@ export async function script(
   );
   const verbose = includesAny(args, "verbose", "--verbose", "-v");
 
-  const packageRoot = await packageDirectory({ cwd: importMetaDirname });
-  assertDefined(
-    packageRoot,
-    `Failed to find the package root from the directory of: ${packageRoot}`,
-  );
+  const packageRoot = await getPackageRoot(importMetaDirname);
 
   process.chdir(packageRoot);
   if (verbose) {
@@ -200,11 +196,7 @@ export async function lintCommands(
 ): Promise<void> {
   const startTime = Date.now();
 
-  const packageRoot = await packageDirectory({ cwd: importMetaDirname });
-  assertDefined(
-    packageRoot,
-    `Failed to find the package root from the directory of: ${packageRoot}`,
-  );
+  const packageRoot = await getPackageRoot(importMetaDirname);
 
   const textCommands = commands.filter(
     (command) => typeof command === "string",
@@ -292,10 +284,6 @@ async function getBunBinPaths(
 
   const cmdNames = new Set<string>();
   for (const command of textCommands) {
-    if (typeof command !== "string") {
-      continue;
-    }
-
     const cmd = command.split(" ", 1)[0];
     if (cmd !== undefined) {
       cmdNames.add(cmd);
@@ -314,12 +302,7 @@ async function getBunBinPaths(
       return;
     }
 
-    const packageJSONContents = await readFile(packageJSONPath);
-    const packageJSON: unknown = JSON.parse(packageJSONContents);
-    assertObject(
-      packageJSON,
-      `Failed to parse the "${packageJSONPath}" file as an object.`,
-    );
+    const packageJSON = await getPackageJSON(packageJSONPath);
 
     const binField = packageJSON["bin"];
     let binEntry: string | undefined;
@@ -340,6 +323,50 @@ async function getBunBinPaths(
   });
 
   return bunBinPaths;
+}
+
+/**
+ * Helper function to check that code generation is up to date, meant to be used in a lint script.
+ * It runs the provided generation function and compares the contents of the generated files before
+ * and after. If any of them changed, the original contents are restored and an error is thrown.
+ *
+ * @param filePaths The paths to the files that the generation function writes.
+ * @param generate The function that regenerates the files.
+ * @param fixCommand The command that the user should run to update the files. For example, "bun run
+ *                   generate".
+ * @throws If any of the generated files changed.
+ */
+export async function assertGeneratedFilesUnchanged(
+  filePaths: readonly string[],
+  generate: () => Promise<void>,
+  fixCommand: string,
+): Promise<void> {
+  const oldFileContents = await mapAsync(
+    filePaths,
+    async (filePath) => await readFile(filePath),
+  );
+
+  await generate();
+
+  const changedFiles = await filterMapAsync(filePaths, async (filePath, i) => {
+    const oldContents = oldFileContents[i];
+    const newContents = await readFile(filePath);
+    if (oldContents === undefined || oldContents === newContents) {
+      return undefined;
+    }
+
+    await writeFile(filePath, oldContents);
+    return filePath;
+  });
+
+  if (changedFiles.length === 0) {
+    return;
+  }
+
+  const fileList = changedFiles.map((filePath) => `- ${filePath}`).join("\n");
+  throw new Error(
+    `The following generated files are out of date:\n${fileList}\nRun: ${fixCommand}`,
+  );
 }
 
 /**
@@ -380,7 +407,8 @@ export function exit(code = 0): never {
  *
  * Under the hood, this uses promises with `setTimeout`.
  */
-export async function sleep(seconds: number): Promise<unknown> {
-  // eslint-disable-next-line no-promise-executor-return, @typescript-eslint/strict-void-return
-  return await new Promise((resolve) => setTimeout(resolve, seconds * 1000));
+export async function sleep(seconds: number): Promise<void> {
+  await new Promise<void>((resolve) => {
+    setTimeout(resolve, seconds * 1000);
+  });
 }

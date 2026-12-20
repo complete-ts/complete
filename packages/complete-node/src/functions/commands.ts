@@ -28,7 +28,7 @@ export async function commandExists(commandName: string): Promise<boolean> {
  *
  * Returns undefined if Python is not installed on the system.
  *
- * @param fatal Whether to exit the program if Python is not found.
+ * @param fatal Whether to throw an error if Python is not found.
  */
 export async function getPythonCommand(
   fatal: true,

@@ -350,6 +350,46 @@ export function satisfiesSemanticVersion(
   );
 }
 
+/**
+ * Helper function to set the content between two HTML comments.
+ *
+ * For example, if the string has two lines containing "<!-- RULES_TABLE -->" and "<!-- /RULES_TABLE
+ * -->", then you would call this function with a marker name of "RULES_TABLE".
+ *
+ * @returns The modified string.
+ * @throws If either marker cannot be found or if the starting marker is after the ending marker.
+ */
+export function setContentInsideHTMLMarker(
+  original: string,
+  text: string,
+  markerName: string,
+): string {
+  const markerStart = `<!-- ${markerName} -->`;
+  const markerEnd = `<!-- /${markerName} -->`;
+
+  const markerStartIndex = original.indexOf(markerStart);
+  if (markerStartIndex === -1) {
+    throw new Error(`Failed to find the marker: ${markerStart}`);
+  }
+
+  const markerEndIndex = original.indexOf(markerEnd);
+  if (markerEndIndex === -1) {
+    throw new Error(`Failed to find the marker: ${markerEnd}`);
+  }
+
+  if (markerStartIndex > markerEndIndex) {
+    throw new Error(
+      `The starting marker of "${markerStart}" was found after the ending marker of "${markerEnd}".`,
+    );
+  }
+
+  const content = text === "" ? "\n" : `\n${text}\n`;
+  const before = original.slice(0, markerStartIndex + markerStart.length);
+  const after = original.slice(markerEndIndex);
+
+  return before + content + after;
+}
+
 /** Helper function to convert a string from TitleCase (PascalCase) to kebab-case. */
 export function titleCaseToKebabCase(string: string): string {
   return string
@@ -383,12 +423,12 @@ export function trimPrefix(
 }
 
 /** Helper function to trim a suffix from a string, if it exists. Returns the trimmed string. */
-export function trimSuffix(string: string, prefix: string): string {
-  if (!string.endsWith(prefix)) {
+export function trimSuffix(string: string, suffix: string): string {
+  if (!string.endsWith(suffix)) {
     return string;
   }
 
-  const endCharacter = string.length - prefix.length;
+  const endCharacter = string.length - suffix.length;
   return string.slice(0, endCharacter);
 }
 

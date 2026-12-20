@@ -9,14 +9,13 @@ import chalk from "chalk";
 import {
   assertDefined,
   assertStringNotEmpty,
-  getElapsedSeconds,
   getWidenedObjectValue,
   isEnumValue,
   reverseObject,
 } from "complete-common";
 import path from "node:path";
-import { packageDirectory } from "package-directory";
 import { PackageManager } from "../enums/PackageManager.js";
+import { getPackageManagerInstallArgs, getPackageRoot } from "../internal.js";
 import { $ } from "./execa.js";
 import { assertDirectory } from "./file.js";
 import { getGitBranchName, isGitDirectoryClean } from "./git.js";
@@ -31,9 +30,9 @@ import {
 } from "./packageJSON.js";
 import {
   getPackageManagerForProject,
-  getPackageManagerInstallCommand,
   getPackageManagerLockFileName,
 } from "./packageManager.js";
+import { printSuccess } from "./scriptHelpers.js";
 import { updatePackageJSONDependencies } from "./update.js";
 import { getArgs } from "./utils.js";
 
@@ -71,11 +70,7 @@ export async function monorepoPublish(
   importMetaDirname: string,
   updateMonorepo = true,
 ): Promise<void> {
-  const monorepoRoot = await packageDirectory({ cwd: importMetaDirname });
-  assertDefined(
-    monorepoRoot,
-    `Failed to find the package root from the directory of: ${monorepoRoot}`,
-  );
+  const monorepoRoot = await getPackageRoot(importMetaDirname);
 
   process.chdir(monorepoRoot);
   const startTime = Date.now();
@@ -162,16 +157,8 @@ export async function monorepoPublish(
   }
 
   // Update the lock file.
-  const installCommand = getPackageManagerInstallCommand(packageManager);
-  const installCommandParts = installCommand.split(" ");
-  await $monorepo`${installCommandParts}`;
-
-  if (packageManager === PackageManager.bun) {
-    // We must also run "bun update" in order for the new version to appear in the lock file.
-    // TODO: This is fixed in the next version of Bun.
-    // https://github.com/oven-sh/bun/commit/f942cb004953245b759298ec1d590ff5ff189b86
-    await $monorepo`bun update`;
-  }
+  const installArgs = getPackageManagerInstallArgs(packageManager);
+  await $monorepo`${installArgs}`;
 
   // Manually make a Git commit.
   const packageJSONPath = path.join(packagePath, "package.json");
@@ -199,12 +186,10 @@ export async function monorepoPublish(
   //   script in the "package.json" file, causing an infinite loop.
   await $package`${command} publish --access=public --ignore-scripts --tag=${npmTag}`;
 
-  const elapsedSeconds = getElapsedSeconds(startTime);
-  const secondsText = elapsedSeconds === 1 ? "second" : "seconds";
-  console.log(
-    `Successfully published package "${chalk.green(
-      packageName,
-    )}" version "${chalk.green(newVersion)}" in ${elapsedSeconds} ${secondsText}.`,
+  printSuccess(
+    startTime,
+    "published",
+    `package "${chalk.green(packageName)}" version "${chalk.green(newVersion)}"`,
   );
 
   if (updateMonorepo) {
@@ -214,10 +199,9 @@ export async function monorepoPublish(
     const monorepoUsesCatalog = await packageJSONHasCatalog(
       monorepoPackageJSONPath,
     );
-    const func = monorepoUsesCatalog
-      ? updatePackageJSONDependencies
-      : updatePackageJSONDependenciesMonorepo;
-    await func(monorepoRoot);
+    await (monorepoUsesCatalog
+      ? updatePackageJSONDependencies(monorepoRoot)
+      : updatePackageJSONDependenciesMonorepo(importMetaDirname));
   } else {
     // Even though we are not updating the dependencies in the root "package.json" file, we still
     // have to bump the version of monorepo packages that are in other package's "package.json"

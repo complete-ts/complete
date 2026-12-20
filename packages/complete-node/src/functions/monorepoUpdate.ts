@@ -8,11 +8,13 @@ import type { ReadonlyRecord } from "complete-common";
 import {
   assertDefined,
   assertString,
+  filterMapAsync,
   isObject,
   mapAsync,
 } from "complete-common";
 import path from "node:path";
-import { packageDirectory } from "package-directory";
+import { DEPENDENCY_TYPES_TO_CHECK, getPackageRoot } from "../internal.js";
+import type { DependencyType } from "../types/DependencyType.js";
 import { isFile } from "./file.js";
 import { getMonorepoPackageNames } from "./monorepo.js";
 import {
@@ -23,21 +25,11 @@ import {
 import { writeFile } from "./readWrite.js";
 import { updatePackageJSONDependencies } from "./update.js";
 
-type DepType = "dependencies" | "devDependencies" | "peerDependencies";
-
-type PendingPackageJSONUpdates = Map<
-  string,
-  readonly [
-    packageJSON: Record<string, unknown>,
-    updates: Array<{
-      depType: DepType;
-      depName: string;
-      newVersion: string;
-    }>,
-  ]
->;
-
-const DEPENDENCY_TYPES_TO_CHECK = ["dependencies", "devDependencies"] as const;
+interface PendingUpdate {
+  readonly depType: DependencyType;
+  readonly depName: string;
+  readonly newVersion: string;
+}
 
 /**
  * Helper function to:
@@ -46,15 +38,13 @@ const DEPENDENCY_TYPES_TO_CHECK = ["dependencies", "devDependencies"] as const;
  * - Check if all of the dependencies in the monorepo children "package.json" files are non-exact.
  * - Check if any dependencies in the monorepo root "package.json" are unused.
  *
- * This is intended to be called in a monorepo lint script. It will exit the program with an error
- * code of 1 if discrepancies are found.
- *
- * This function attempts to find the monorepo root directory automatically based on searching
- * backwards from the file of the calling function.
+ * This is intended to be called in a monorepo lint script. It will throw an error if discrepancies
+ * are found.
  *
  * Note that this function is not needed if the monorepo is using the pnpm or bun "catalog" feature,
  * since that will automatically keep package dependencies in-sync.
  *
+ * @param monorepoRoot The full path to the monorepo root directory.
  * @throws If one or more child "package.json" files are out of sync.
  */
 export async function lintMonorepoPackageJSONs(
@@ -97,11 +87,7 @@ export async function updatePackageJSONDependenciesMonorepo(
   importMetaDirname: string,
   packagesWithoutCooldown: readonly string[] = [],
 ): Promise<boolean> {
-  const monorepoRoot = await packageDirectory({ cwd: importMetaDirname });
-  assertDefined(
-    monorepoRoot,
-    `Failed to find the package root from the directory of: ${monorepoRoot}`,
-  );
+  const monorepoRoot = await getPackageRoot(importMetaDirname);
 
   // First, update the main "package.json" at the root of the monorepo.
   const monorepoPackageJSONChanged = await updatePackageJSONDependencies(
@@ -176,7 +162,7 @@ export async function updatePackageJSONDependenciesMonorepoChildren(
   }
 
   // Fourth, validate the child "package.json" files.
-  const pendingPackageJSONUpdates: PendingPackageJSONUpdates = new Map();
+  const pendingPackageJSONUpdates = new Map<string, PendingUpdate[]>();
   let valid = true;
 
   for (const [childPackageName, childPackageJSON] of childPackageJSONMap) {
@@ -203,63 +189,27 @@ export async function updatePackageJSONDependenciesMonorepoChildren(
           continue;
         }
 
-        const otherPackageJSON = childPackageJSONMap.get(depName);
-        if (otherPackageJSON === undefined) {
-          // This is not a monorepo package, so we have to look for the correct version in the root
-          // monorepo "package.json" file.
-          const monorepoVersion = monorepoDependencies[depName];
+        const expectedVersion = getExpectedVersion(
+          depName,
+          monorepoDependencies,
+          childPackageJSONMap,
+        );
+        if (depVersion === expectedVersion) {
+          continue;
+        }
 
-          if (monorepoVersion === undefined) {
-            throw new Error(
-              `The monorepo package dependency of "${depName}" does not exist.`,
-            );
-          }
+        valid = false;
 
-          if (depVersion !== monorepoVersion) {
-            valid = false;
-
-            if (dryRun) {
-              console.log(
-                `A dependency is out of date in "${childPackageName}": ${depName} - ${depVersion} --> ${monorepoVersion}`,
-              );
-            } else {
-              addPendingUpdate(
-                pendingPackageJSONUpdates,
-                childPackageName,
-                childPackageJSON,
-                depType,
-                depName,
-                monorepoVersion,
-              );
-            }
-          }
-        } else {
-          // This is a monorepo package, so we have to look for the correct version in the
-          // individual package's "package.json" file.
-          const correctVersion = otherPackageJSON["version"];
-          assertString(
-            correctVersion,
-            `The "version" property of the "${depName}" package is not a string: ${correctVersion}`,
+        if (dryRun) {
+          console.log(
+            `A dependency is out of date in "${childPackageName}": ${depName} - ${depVersion} --> ${expectedVersion}`,
           );
-
-          if (depVersion !== correctVersion) {
-            valid = false;
-
-            if (dryRun) {
-              console.log(
-                `A dependency is out of date in "${childPackageName}": ${depName} - ${depVersion} --> ${correctVersion}`,
-              );
-            } else {
-              addPendingUpdate(
-                pendingPackageJSONUpdates,
-                childPackageName,
-                childPackageJSON,
-                depType,
-                depName,
-                correctVersion,
-              );
-            }
-          }
+        } else {
+          addPendingUpdate(pendingPackageJSONUpdates, childPackageName, {
+            depType,
+            depName,
+            newVersion: expectedVersion,
+          });
         }
       }
     }
@@ -268,11 +218,15 @@ export async function updatePackageJSONDependenciesMonorepoChildren(
   // Update the "package.json" files to fix the discrepancies that we found above.
   if (!dryRun) {
     const entries = pendingPackageJSONUpdates.entries().toArray();
-    await mapAsync(entries, async (packageJSONUpdate) => {
-      const [packageName, tuple] = packageJSONUpdate;
-      const [packageJSON, updatesArray] = tuple;
+    await mapAsync(entries, async ([packageName, updates]) => {
+      const oldPackageJSON = childPackageJSONMap.get(packageName);
+      assertDefined(
+        oldPackageJSON,
+        `Failed to find the "package.json" file for: ${packageName}`,
+      );
+      const packageJSON: Record<string, unknown> = { ...oldPackageJSON };
 
-      for (const update of updatesArray) {
+      for (const update of updates) {
         const { depType, depName, newVersion } = update;
         const dependencies = packageJSON[depType];
         if (!isObject(dependencies)) {
@@ -282,7 +236,10 @@ export async function updatePackageJSONDependenciesMonorepoChildren(
         }
 
         const oldVersion = dependencies[depName];
-        dependencies[depName] = newVersion;
+        packageJSON[depType] = {
+          ...dependencies,
+          [depName]: newVersion,
+        };
 
         console.log(
           `Updated "${packageName}": ${depName} - ${oldVersion} --> ${newVersion}`,
@@ -304,13 +261,64 @@ export async function updatePackageJSONDependenciesMonorepoChildren(
   return valid;
 }
 
+function addPendingUpdate(
+  // eslint-disable-next-line complete/prefer-readonly-parameter-types
+  pendingPackageJSONUpdates: Map<string, PendingUpdate[]>,
+  packageName: string,
+  pendingUpdate: PendingUpdate,
+) {
+  let updates = pendingPackageJSONUpdates.get(packageName);
+  if (updates === undefined) {
+    updates = [];
+    pendingPackageJSONUpdates.set(packageName, updates);
+  }
+
+  updates.push(pendingUpdate);
+}
+
+/**
+ * If the dependency is a monorepo package, then the expected version is in the "version" field of
+ * that package's "package.json" file. Otherwise, the expected version is in the root monorepo
+ * "package.json" file.
+ */
+function getExpectedVersion(
+  depName: string,
+  monorepoDependencies: ReadonlyRecord<string, string>,
+  childPackageJSONMap: ReadonlyMap<string, ReadonlyRecord<string, unknown>>,
+): string {
+  const otherPackageJSON = childPackageJSONMap.get(depName);
+
+  if (otherPackageJSON === undefined) {
+    const monorepoVersion = monorepoDependencies[depName];
+    if (monorepoVersion === undefined) {
+      throw new Error(
+        `The monorepo package dependency of "${depName}" does not exist.`,
+      );
+    }
+
+    return monorepoVersion;
+  }
+
+  const { version } = otherPackageJSON;
+  assertString(
+    version,
+    `The "version" property of the "${depName}" package is not a string: ${version}`,
+  );
+
+  return version;
+}
+
 async function getMonorepoChildPackageJSONMap(
   monorepoRoot: string,
   monorepoPackageNames: readonly string[],
 ): Promise<ReadonlyMap<string, ReadonlyRecord<string, unknown>>> {
-  const childPackageJSONs = await mapAsync(
+  const childPackageJSONEntries = await filterMapAsync(
     monorepoPackageNames,
-    async (monorepoPackageName) => {
+    async (
+      monorepoPackageName,
+    ): Promise<
+      readonly [string, ReadonlyRecord<string, unknown>] | undefined
+    > => {
       const childPackagePath = path.join(
         monorepoRoot,
         "packages",
@@ -320,24 +328,12 @@ async function getMonorepoChildPackageJSONMap(
       const childPackageJSONPath = path.join(childPackagePath, "package.json");
       const childPackageJSONExists = await isFile(childPackageJSONPath);
       return childPackageJSONExists
-        ? await getPackageJSON(childPackagePath)
+        ? [monorepoPackageName, await getPackageJSON(childPackagePath)]
         : undefined;
     },
   );
 
-  const childPackageJSONsMap = new Map<
-    string,
-    ReadonlyRecord<string, unknown>
-  >();
-
-  for (const [i, packageName] of monorepoPackageNames.entries()) {
-    const packageJSON = childPackageJSONs[i];
-    if (packageJSON !== undefined) {
-      childPackageJSONsMap.set(packageName, packageJSON);
-    }
-  }
-
-  return childPackageJSONsMap;
+  return new Map(childPackageJSONEntries);
 }
 
 function isAllMonorepoDepsUsed(
@@ -372,28 +368,4 @@ function isAllMonorepoDepsUsed(
   }
 
   return allDepsUsed;
-}
-
-// eslint-disable-next-line perfectionist/sort-modules
-function addPendingUpdate(
-  // eslint-disable-next-line complete/prefer-readonly-parameter-types
-  pendingPackageJSONUpdates: PendingPackageJSONUpdates,
-  packageName: string,
-  packageJSON: ReadonlyRecord<string, unknown>,
-  depType: DepType,
-  depName: string,
-  newVersion: string,
-) {
-  let tuple = pendingPackageJSONUpdates.get(packageName);
-  if (tuple === undefined) {
-    tuple = [packageJSON, []];
-    pendingPackageJSONUpdates.set(packageName, tuple);
-  }
-
-  const updatesArray = tuple[1];
-  updatesArray.push({
-    depType,
-    depName,
-    newVersion,
-  });
 }

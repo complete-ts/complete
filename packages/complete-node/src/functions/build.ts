@@ -6,6 +6,7 @@
 
 import { assertStringNotEmpty } from "complete-common";
 import path from "node:path";
+import { PackageManager } from "../enums/PackageManager.js";
 import { $, $o, $q } from "./execa.js";
 import { assertFile } from "./file.js";
 import { getPackageJSON } from "./packageJSON.js";
@@ -24,17 +25,17 @@ import { getPackageManagerForProject } from "./packageManager.js";
  */
 export async function checkCompiledOutputInRepo(): Promise<void> {
   const cwd = process.cwd();
-  const packageManager = await getPackageManagerForProject(cwd);
-  const command = `${packageManager} run build`;
-  const commandParts = command.split(" ");
-  await $q`${commandParts}`;
+  const packageManager =
+    (await getPackageManagerForProject(cwd)) ?? PackageManager.npm;
+  const commandArgs = [packageManager, "run", "build"];
+  await $q`${commandArgs}`;
 
   const gitStatusOutput = await $o`git status --porcelain`;
   const gitClean = gitStatusOutput === "";
 
   if (!gitClean) {
     throw new Error(
-      `The compiled output does not match the Git repository. Run: ${command}`,
+      `The compiled output does not match the Git repository. Run: ${commandArgs.join(" ")}`,
     );
   }
 }

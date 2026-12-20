@@ -1,10 +1,10 @@
 import path from "node:path";
 import { PackageManager } from "../enums/PackageManager.js";
+import { getPackageManagerInstallArgs } from "../internal.js";
 import { $ } from "./execa.js";
 import { assertFile, deleteFileOrDirectory } from "./file.js";
 import {
   getPackageManagerForProject,
-  getPackageManagerInstallCommand,
   getPackageManagerLockFileName,
 } from "./packageManager.js";
 
@@ -17,12 +17,11 @@ import {
  *   no detected package manager)
  *
  * This will attempt to validate that the directory is correct by looking for a "package.json" file.
- * If not found, this function will print an error message and exit.
+ * If not found, this function will throw an error.
  *
  * @param packageRoot The path to the directory that contains the "package.json" file and the
  *                    "node_modules" directory. If undefined is passed, the current working
  *                    directory will be used.
- * @returns Whether any dependencies were updated.
  * @throws If the "package.json" file cannot be found.
  */
 export async function nukeDependencies(packageRoot?: string): Promise<void> {
@@ -51,8 +50,7 @@ export async function nukeDependencies(packageRoot?: string): Promise<void> {
   await deleteFileOrDirectory(packageManagerLockFilePath);
   console.log(`Removed: ${packageManagerLockFilePath}`);
 
-  const command = getPackageManagerInstallCommand(packageManager);
-  console.log(`Running: ${command}`);
-  const commandParts = command.split(" ");
-  await $`${commandParts}`;
+  const installArgs = getPackageManagerInstallArgs(packageManager);
+  console.log(`Running: ${installArgs.join(" ")}`);
+  await $`${installArgs}`;
 }

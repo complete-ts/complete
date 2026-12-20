@@ -1,5 +1,9 @@
-import { assertDefined, mapAsync } from "complete-common";
-import { $, lintCommands, lintScript, readFile } from "complete-node";
+import {
+  $,
+  assertGeneratedFilesUnchanged,
+  lintCommands,
+  lintScript,
+} from "complete-node";
 import path from "node:path";
 import {
   CONFIGS_DIRECTORY_PATH,
@@ -31,37 +35,12 @@ await lintScript(import.meta.dirname, async () => {
 });
 
 async function checkCodeGeneration() {
-  const fileContentsMap = new Map<string, string>();
-
-  await mapAsync(CODE_GENERATION_OUTPUT_PATHS, async (filePath) => {
-    const fileContents = await readFile(filePath);
-    fileContentsMap.set(filePath, fileContents);
-  });
-
-  await generateRulesTS();
-  await generateRecommendedTS();
-
-  const changedFiles = await mapAsync(
+  await assertGeneratedFilesUnchanged(
     CODE_GENERATION_OUTPUT_PATHS,
-    async (filePath) => {
-      const newFileContents = await readFile(filePath);
-      const oldFileContents = fileContentsMap.get(filePath);
-      assertDefined(
-        oldFileContents,
-        `Failed to get the old file contents for path: ${filePath}`,
-      );
-      if (oldFileContents !== newFileContents) {
-        console.log(
-          `The "generate.ts" script changed the following file: ${filePath}`,
-        );
-        return true;
-      }
-
-      return false;
+    async () => {
+      await generateRulesTS();
+      await generateRecommendedTS();
     },
+    "bun run generate",
   );
-
-  if (changedFiles.includes(true)) {
-    throw new Error('Run "bun run generate" and commit the changes.');
-  }
 }

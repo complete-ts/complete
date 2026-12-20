@@ -1,6 +1,16 @@
 import { deepStrictEqual, equal } from "node:assert/strict";
 import { describe, test } from "node:test";
-import { isArrayNumber, unique } from "../../src/functions/array.js";
+import {
+  arrayRemoveAllInPlace,
+  filterAsync,
+  filterMapAsync,
+  isArray,
+  isArrayBoolean,
+  isArrayNumber,
+  isArrayObject,
+  isArrayString,
+  unique,
+} from "../../src/functions/array.js";
 
 describe("unique", () => {
   test("should sort unique strings", () => {
@@ -21,5 +31,88 @@ describe("isArrayNumber", () => {
 
   test("should reject an array of strings", () => {
     equal(isArrayNumber(["1", "2"]), false);
+  });
+});
+
+describe("isArray", () => {
+  test("should accept arrays", () => {
+    equal(isArray([]), true);
+    equal(isArray([1, "a"]), true);
+  });
+
+  test("should reject non-arrays", () => {
+    equal(isArray({}), false);
+    equal(isArray("foo"), false);
+    equal(isArray(undefined), false);
+  });
+});
+
+describe("isArrayBoolean", () => {
+  test("should accept an array of booleans", () => {
+    equal(isArrayBoolean([true, false]), true);
+    equal(isArrayBoolean([]), true);
+  });
+
+  test("should reject other values", () => {
+    equal(isArrayBoolean([true, 1]), false);
+    equal(isArrayBoolean(true), false);
+  });
+});
+
+describe("isArrayObject", () => {
+  test("should accept an array of objects", () => {
+    equal(isArrayObject([{}, { foo: 1 }]), true);
+  });
+
+  test("should reject other values", () => {
+    equal(isArrayObject([{}, 1]), false);
+    equal(isArrayObject({}), false);
+  });
+});
+
+describe("isArrayString", () => {
+  test("should accept an array of strings", () => {
+    equal(isArrayString(["a", "b"]), true);
+  });
+
+  test("should reject other values", () => {
+    equal(isArrayString(["a", 1]), false);
+    equal(isArrayString("a"), false);
+  });
+});
+
+describe("arrayRemoveAllInPlace", () => {
+  test("should remove every matching element", () => {
+    const array = [1, 2, 1, 3, 1, 2];
+    const removed = arrayRemoveAllInPlace(array, 1, 2);
+    equal(removed, true);
+    deepStrictEqual(array, [3]);
+  });
+
+  test("should return false if nothing was removed", () => {
+    const array = [1, 2, 3];
+    const removed = arrayRemoveAllInPlace(array, 4);
+    equal(removed, false);
+    deepStrictEqual(array, [1, 2, 3]);
+  });
+});
+
+describe("filterAsync", () => {
+  test("should filter elements", async () => {
+    const result = await filterAsync([1, 2, 3, 4], async (element) => {
+      await Promise.resolve();
+      return element % 2 === 0;
+    });
+    deepStrictEqual(result, [2, 4]);
+  });
+});
+
+describe("filterMapAsync", () => {
+  test("should filter and map elements", async () => {
+    const result = await filterMapAsync([1, 2, 3, 4], async (element) => {
+      await Promise.resolve();
+      return element % 2 === 0 ? element * 10 : undefined;
+    });
+    deepStrictEqual(result, [20, 40]);
   });
 });

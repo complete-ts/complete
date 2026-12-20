@@ -1,51 +1,44 @@
+/**
+ * Helper functions for building a package with [`unbuild`](https://github.com/unjs/unbuild).
+ *
+ * @module
+ */
+
+import { mapAsync, trimSuffix } from "complete-common";
+import fs from "node:fs/promises";
+import os from "node:os";
+import path from "node:path";
+import { $ } from "./execa.js";
 import {
-  $,
   copyFileOrDirectory,
   deleteFileOrDirectory,
   getFilePathsInDirectory,
   isFile,
-  makeDirectory,
   moveFileOrDirectory,
-  replaceTextInFile,
-} from "complete-node";
-import os from "node:os";
-import path from "node:path";
-import { mapAsync, trimSuffix } from "../src/index.js";
+} from "./file.js";
+import { replaceTextInFile } from "./readWrite.js";
 
 const TYPESCRIPT_FILE_EXTENSIONS = ["ts", "mts", "cts"] as const;
-
-/** We use the `unbuild` library to output both ESM and CJS. */
-export async function unbuild(packageRoot: string): Promise<void> {
-  // Running `unbuild` will create the following files:
-  // - index.cjs
-  // - index.d.cts
-  // - index.d.mts
-  // - index.d.ts
-  // - index.mjs
-  await $`unbuild`;
-
-  await fixBuggedReadonlyConstructors();
-  await buildDeclarations(packageRoot);
-  await copyDeclarations(packageRoot);
-}
+const JAVASCRIPT_FILE_NAMES = ["index.cjs", "index.mjs"] as const;
 
 /**
- * For some reason `unbuild` (and `tsup`) will append a "$1" to the `ReadonlyMap` and `ReadonlySet`
- * constructors in the "complete-common" library. Thus, we must manually fix this.
+ * Helper function to build a package with `unbuild`, which outputs both ESM and CJS. Afterward,
+ * declaration files and declaration maps for both module systems are generated with `tsc`.
+ *
+ * The `unbuild` and `typescript` packages must be installed in the project.
+ *
+ * @param packageRoot The path to the root of the package, which contains the "package.json" file.
  */
-async function fixBuggedReadonlyConstructors() {
-  await removeBuggedTypeSuffix("Map");
-  await removeBuggedTypeSuffix("Set");
-}
+export async function buildWithUnbuild(packageRoot: string): Promise<void> {
+  const $$ = $({ cwd: packageRoot });
 
-async function removeBuggedTypeSuffix(typeName: string) {
-  const searchValue = `Readonly${typeName}$1`;
-  const replaceValue = `Readonly${typeName}`;
+  // Running `unbuild` creates "index.cjs", "index.d.cts", "index.d.mts", "index.d.ts", and
+  // "index.mjs".
+  await $$`unbuild`;
 
-  await mapAsync(TYPESCRIPT_FILE_EXTENSIONS, async (extension) => {
-    const filePath = path.join("dist", `index.d.${extension}`);
-    await replaceTextInFile(filePath, searchValue, replaceValue);
-  });
+  await fixBuggedReadonlyConstructors(packageRoot);
+  await buildDeclarations(packageRoot);
+  await copyDeclarations(packageRoot);
 }
 
 /**
@@ -56,21 +49,31 @@ async function removeBuggedTypeSuffix(typeName: string) {
  */
 async function buildDeclarations(packageRoot: string) {
   const projectName = path.basename(packageRoot);
+  const tmpDir = await fs.mkdtemp(path.join(os.tmpdir(), `${projectName}-`));
+
+  try {
+    await buildDeclarationsInTemporaryDirectory(packageRoot, tmpDir);
+  } finally {
+    await deleteFileOrDirectory(tmpDir);
+  }
+}
+
+async function buildDeclarationsInTemporaryDirectory(
+  packageRoot: string,
+  tmpDir: string,
+) {
+  const projectName = path.basename(packageRoot);
   const outDir = path.join(packageRoot, "dist");
-  const tmpDir = path.join(os.tmpdir(), projectName);
-  await makeDirectory(tmpDir);
 
-  const javaScriptFileNames = ["index.cjs", "index.mjs"] as const;
-
-  // Move the JavaScript files to a temporary directory.
-  await mapAsync(javaScriptFileNames, async (fileName) => {
+  await mapAsync(JAVASCRIPT_FILE_NAMES, async (fileName) => {
     const srcPath = path.join(outDir, fileName);
     const dstPath = path.join(tmpDir, fileName);
     await moveFileOrDirectory(srcPath, dstPath);
   });
 
   await deleteFileOrDirectory(outDir);
-  await $`tsc --emitDeclarationOnly`;
+  const $$ = $({ cwd: packageRoot });
+  await $$`tsc --emitDeclarationOnly`;
 
   // The declarations might be in a "packages" directory due to the "rootDir" setting. If so, we
   // must move them back to the root of the output directory.
@@ -78,11 +81,7 @@ async function buildDeclarations(packageRoot: string) {
   const indexFileExists = await isFile(indexFilePath);
   if (!indexFileExists) {
     const nestedSrcDir = path.join(outDir, "packages", projectName, "src");
-    const tempDeclarationsPath = path.join(
-      tmpDir,
-      `${projectName}-declarations`,
-    );
-    await deleteFileOrDirectory(tempDeclarationsPath);
+    const tempDeclarationsPath = path.join(tmpDir, "declarations");
     await moveFileOrDirectory(nestedSrcDir, tempDeclarationsPath);
     await deleteFileOrDirectory(outDir);
     await moveFileOrDirectory(tempDeclarationsPath, outDir);
@@ -97,8 +96,7 @@ async function buildDeclarations(packageRoot: string) {
     });
   }
 
-  // Move the JavaScript files back.
-  await mapAsync(javaScriptFileNames, async (fileName) => {
+  await mapAsync(JAVASCRIPT_FILE_NAMES, async (fileName) => {
     const srcPath = path.join(tmpDir, fileName);
     const dstPath = path.join(outDir, fileName);
     await moveFileOrDirectory(srcPath, dstPath);
@@ -123,4 +121,23 @@ async function copyDeclarations(packageRoot: string) {
 
   // We do not need to create "index.d.cts.map" or "index.d.mts.map" files, because all of the
   // copied declaration files point to "index.d.ts.map".
+}
+
+/**
+ * For some reason `unbuild` (and `tsup`) will append a "$1" to the `ReadonlyMap` and `ReadonlySet`
+ * constructors in the "complete-common" library. Thus, we must manually fix this.
+ */
+async function fixBuggedReadonlyConstructors(packageRoot: string) {
+  await removeBuggedTypeSuffix(packageRoot, "Map");
+  await removeBuggedTypeSuffix(packageRoot, "Set");
+}
+
+async function removeBuggedTypeSuffix(packageRoot: string, typeName: string) {
+  const searchValue = `Readonly${typeName}$1`;
+  const replaceValue = `Readonly${typeName}`;
+
+  await mapAsync(TYPESCRIPT_FILE_EXTENSIONS, async (extension) => {
+    const filePath = path.join(packageRoot, "dist", `index.d.${extension}`);
+    await replaceTextInFile(filePath, searchValue, replaceValue);
+  });
 }

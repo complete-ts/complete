@@ -52,7 +52,7 @@ export async function deleteLineInFile(
 }
 
 /**
- * Helper function to synchronously prepend data to a file.
+ * Helper function to asynchronously prepend data to a file.
  *
  * @throws If the file cannot be written to.
  */

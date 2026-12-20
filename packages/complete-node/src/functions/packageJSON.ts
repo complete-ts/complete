@@ -25,7 +25,7 @@ import { readFile } from "./readWrite.js";
  * @throws If the "package.json" file cannot be found or is otherwise invalid.
  */
 export async function getPackageJSON(
-  filePathOrDirPath: string | undefined,
+  filePathOrDirPath?: string,
 ): Promise<Record<string, unknown>> {
   const filePath = await getFilePath("package.json", filePathOrDirPath);
   const packageJSONContents = await readFile(filePath);
@@ -53,34 +53,28 @@ export async function getPackageJSON(
  * @throws If the "package.json" file cannot be found or is otherwise invalid.
  */
 export async function getPackageJSONDependencies(
-  filePathOrDirPathOrRecord:
-    string | ReadonlyRecord<string, unknown> | undefined,
+  filePathOrDirPathOrRecord?: string | ReadonlyRecord<string, unknown>,
   dependencyType: DependencyType = "dependencies",
 ): Promise<Record<string, string> | undefined> {
-  const packageJSON =
-    typeof filePathOrDirPathOrRecord === "object"
-      ? filePathOrDirPathOrRecord
-      : await getPackageJSON(filePathOrDirPathOrRecord);
+  const packageJSON = await resolvePackageJSON(filePathOrDirPathOrRecord);
 
   const field = packageJSON[dependencyType];
   if (field === undefined) {
     return undefined;
   }
 
+  const suffix = getErrorMessageSuffix(filePathOrDirPathOrRecord);
+
   if (!isObject(field)) {
     throw new Error(
-      typeof filePathOrDirPathOrRecord === "string"
-        ? `Failed to parse the "${dependencyType}" field as an object in a "package.json" file: ${filePathOrDirPathOrRecord}`
-        : `Failed to parse the "${dependencyType}" field as an object in a "package.json" file.`,
+      `Failed to parse the "${dependencyType}" field as an object in a "package.json" file${suffix}`,
     );
   }
 
   for (const [key, value] of Object.entries(field)) {
     assertString(
       value,
-      typeof filePathOrDirPathOrRecord === "string"
-        ? `Failed to parse the "${dependencyType}" --> "${key}" field as a string in a "package.json" file: ${filePathOrDirPathOrRecord}`
-        : `Failed to parse the "${dependencyType}" --> "${key}" field as a string in a "package.json" file.`,
+      `Failed to parse the "${dependencyType}" --> "${key}" field as a string in a "package.json" file${suffix}`,
     );
   }
 
@@ -103,26 +97,8 @@ export async function getPackageJSONField(
     string | ReadonlyRecord<string, unknown> | undefined,
   fieldName: string,
 ): Promise<string | undefined> {
-  const packageJSON =
-    typeof filePathOrDirPathOrRecord === "object"
-      ? filePathOrDirPathOrRecord
-      : await getPackageJSON(filePathOrDirPathOrRecord);
-
-  const field = packageJSON[fieldName];
-  if (field === undefined) {
-    return undefined;
-  }
-
-  // Assume that all fields are strings. For objects (like e.g., "dependencies"), other helper
-  // functions should be used.
-  assertString(
-    field,
-    typeof filePathOrDirPathOrRecord === "string"
-      ? `Failed to parse the "${fieldName}" field as a string in a "package.json" file: ${filePathOrDirPathOrRecord}`
-      : `Failed to parse the "${fieldName}" field as a string in a "package.json" file.`,
-  );
-
-  return field;
+  const packageJSON = await resolvePackageJSON(filePathOrDirPathOrRecord);
+  return getStringField(packageJSON, fieldName, filePathOrDirPathOrRecord);
 }
 
 /**
@@ -141,14 +117,12 @@ export async function getPackageJSONFieldMandatory(
     string | ReadonlyRecord<string, unknown> | undefined,
   fieldName: string,
 ): Promise<string> {
-  const field = await getPackageJSONField(filePathOrDirPathOrRecord, fieldName);
-  assertDefined(
-    field,
-    typeof filePathOrDirPathOrRecord === "string"
-      ? `Failed to find the "${fieldName}" field in a "package.json" file: ${filePathOrDirPathOrRecord}`
-      : `Failed to find the "${fieldName}" field in a "package.json" file.`,
+  const packageJSON = await resolvePackageJSON(filePathOrDirPathOrRecord);
+  return getMandatoryStringField(
+    packageJSON,
+    fieldName,
+    filePathOrDirPathOrRecord,
   );
-  return field;
 }
 
 /**
@@ -170,16 +144,11 @@ export async function getPackageJSONFieldsMandatory<T extends string>(
   const fields: Partial<Record<T, string>> = {};
 
   for (const fieldName of fieldNames) {
-    // Since we already have the contents of the "package.json" file, nothing asynchronous is
-    // actually happening in the `getPackageJSONField` function.
-    // eslint-disable-next-line no-await-in-loop
-    const field = await getPackageJSONField(packageJSON, fieldName);
-    assertDefined(
-      field,
-      `Failed to find the "${fieldName}" field in a "package.json" file: ${filePathOrDirPath}`,
+    fields[fieldName] = getMandatoryStringField(
+      packageJSON,
+      fieldName,
+      filePathOrDirPath,
     );
-
-    fields[fieldName] = field;
   }
 
   return fields as Record<T, string>;
@@ -196,32 +165,24 @@ export async function getPackageJSONFieldsMandatory<T extends string>(
  * @throws If the "package.json" file cannot be found or is otherwise invalid.
  */
 export async function getPackageJSONScripts(
-  filePathOrDirPathOrRecord:
-    string | ReadonlyRecord<string, unknown> | undefined,
+  filePathOrDirPathOrRecord?: string | ReadonlyRecord<string, unknown>,
 ): Promise<Record<string, string> | undefined> {
-  const packageJSON =
-    typeof filePathOrDirPathOrRecord === "object"
-      ? filePathOrDirPathOrRecord
-      : await getPackageJSON(filePathOrDirPathOrRecord);
-
-  const { scripts } = packageJSON;
+  const { scripts } = await resolvePackageJSON(filePathOrDirPathOrRecord);
   if (scripts === undefined) {
     return undefined;
   }
 
+  const suffix = getErrorMessageSuffix(filePathOrDirPathOrRecord);
+
   assertObject(
     scripts,
-    typeof filePathOrDirPathOrRecord === "string"
-      ? `Failed to parse the "scripts" field as an object in a "package.json" file: ${filePathOrDirPathOrRecord}`
-      : 'Failed to parse the "scripts" field as an object in a "package.json" file.',
+    `Failed to parse the "scripts" field as an object in a "package.json" file${suffix}`,
   );
 
   for (const [key, value] of Object.entries(scripts)) {
     assertString(
       value,
-      typeof filePathOrDirPathOrRecord === "string"
-        ? `Failed to parse the "scripts" --> "${key}" field as a string in a "package.json" file: ${filePathOrDirPathOrRecord}.`
-        : `Failed to parse the "scripts" --> "${key}" field as a string in a "package.json" file.`,
+      `Failed to parse the "scripts" --> "${key}" field as a string in a "package.json" file${suffix}`,
     );
   }
 
@@ -242,35 +203,19 @@ export async function getPackageJSONScripts(
  *                                 current working directory will be used.
  */
 export async function getPackageJSONVersion(
-  filePathOrDirPathOrRecord:
-    string | ReadonlyRecord<string, unknown> | undefined,
+  filePathOrDirPathOrRecord?: string | ReadonlyRecord<string, unknown>,
 ): Promise<string> {
-  const version = await getPackageJSONField(
+  return await getPackageJSONFieldMandatory(
     filePathOrDirPathOrRecord,
     "version",
   );
-
-  assertDefined(
-    version,
-    typeof filePathOrDirPathOrRecord === "string"
-      ? `Failed to find the "version" field in a "package.json" file: ${filePathOrDirPathOrRecord}`
-      : 'Failed to find the "version" field in a "package.json" file.',
-  );
-
-  return version;
 }
 
 /** @see https://bun.com/docs/pm/catalogs */
 export async function packageJSONHasCatalog(
-  filePathOrDirPathOrRecord:
-    string | ReadonlyRecord<string, unknown> | undefined,
+  filePathOrDirPathOrRecord?: string | ReadonlyRecord<string, unknown>,
 ): Promise<boolean> {
-  const packageJSON =
-    typeof filePathOrDirPathOrRecord === "object"
-      ? filePathOrDirPathOrRecord
-      : await getPackageJSON(filePathOrDirPathOrRecord);
-
-  const { workspaces } = packageJSON;
+  const { workspaces } = await resolvePackageJSON(filePathOrDirPathOrRecord);
   if (!isObject(workspaces)) {
     return false;
   }
@@ -326,16 +271,71 @@ export async function packageJSONHasScript(
     string | ReadonlyRecord<string, unknown> | undefined,
   scriptName: string,
 ): Promise<boolean> {
-  const packageJSON =
-    typeof filePathOrDirPathOrRecord === "object"
-      ? filePathOrDirPathOrRecord
-      : await getPackageJSON(filePathOrDirPathOrRecord);
-
-  const scripts = await getPackageJSONScripts(packageJSON);
+  const scripts = await getPackageJSONScripts(filePathOrDirPathOrRecord);
   if (scripts === undefined) {
     return false;
   }
 
   const script = scripts[scriptName];
   return script !== undefined;
+}
+
+function getErrorMessageSuffix(
+  filePathOrDirPathOrRecord:
+    string | ReadonlyRecord<string, unknown> | undefined,
+): string {
+  return typeof filePathOrDirPathOrRecord === "string"
+    ? `: ${filePathOrDirPathOrRecord}`
+    : ".";
+}
+
+function getMandatoryStringField(
+  packageJSON: ReadonlyRecord<string, unknown>,
+  fieldName: string,
+  filePathOrDirPathOrRecord:
+    string | ReadonlyRecord<string, unknown> | undefined,
+): string {
+  const field = getStringField(
+    packageJSON,
+    fieldName,
+    filePathOrDirPathOrRecord,
+  );
+  assertDefined(
+    field,
+    `Failed to find the "${fieldName}" field in a "package.json" file${getErrorMessageSuffix(filePathOrDirPathOrRecord)}`,
+  );
+
+  return field;
+}
+
+/**
+ * Assume that all fields are strings. For objects (like e.g., "dependencies"), other helper
+ * functions should be used.
+ */
+function getStringField(
+  packageJSON: ReadonlyRecord<string, unknown>,
+  fieldName: string,
+  filePathOrDirPathOrRecord:
+    string | ReadonlyRecord<string, unknown> | undefined,
+): string | undefined {
+  const field = packageJSON[fieldName];
+  if (field === undefined) {
+    return undefined;
+  }
+
+  assertString(
+    field,
+    `Failed to parse the "${fieldName}" field as a string in a "package.json" file${getErrorMessageSuffix(filePathOrDirPathOrRecord)}`,
+  );
+
+  return field;
+}
+
+async function resolvePackageJSON(
+  filePathOrDirPathOrRecord:
+    string | ReadonlyRecord<string, unknown> | undefined,
+): Promise<ReadonlyRecord<string, unknown>> {
+  return typeof filePathOrDirPathOrRecord === "object"
+    ? filePathOrDirPathOrRecord
+    : await getPackageJSON(filePathOrDirPathOrRecord);
 }

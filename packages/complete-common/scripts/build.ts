@@ -1,6 +1,5 @@
-import { buildScript } from "complete-node";
-import { unbuild } from "./unbuild.js";
+import { buildScript, buildWithUnbuild } from "complete-node";
 
 await buildScript(import.meta.dirname, async (packageRoot) => {
-  await unbuild(packageRoot);
+  await buildWithUnbuild(packageRoot);
 });

@@ -4,8 +4,9 @@
  * @module
  */
 
+import { setContentInsideHTMLMarker } from "complete-common";
 import { readFile, writeFile } from "./readWrite.js";
-import { formatWithPrettier, setContentInsideHTMLMarker } from "./string.js";
+import { formatWithPrettier } from "./string.js";
 
 /**
  * Helper function to insert text inside of a Markdown text file.

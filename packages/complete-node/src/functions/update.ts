@@ -7,16 +7,17 @@
 import { assertObject, isObject } from "complete-common";
 import path from "node:path";
 import { PackageManager } from "../enums/PackageManager.js";
+import {
+  DEPENDENCY_TYPES_TO_CHECK,
+  getPackageManagerInstallArgs,
+} from "../internal.js";
 import { $ } from "./execa.js";
 import { getFilePath, isFile } from "./file.js";
 import { getJSONC } from "./jsonc.js";
-import {
-  getPackageManagerForProject,
-  getPackageManagerInstallCommand,
-} from "./packageManager.js";
+import { getPackageJSON } from "./packageJSON.js";
+import { getPackageManagerForProject } from "./packageManager.js";
 import { readFile } from "./readWrite.js";
 
-const DEPENDENCY_TYPES_TO_CHECK = ["dependencies", "devDependencies"] as const;
 const COOLDOWN_DURATION = "7d";
 
 /**
@@ -31,7 +32,7 @@ const COOLDOWN_DURATION = "7d";
  *   "dependencies": {
  *     "react": {
  *       "lock-version": true,
- *       "reason": "Docusaurus does not support the latest version of React."
+ *       "lock-reason": "Docusaurus does not support the latest version of React."
  *     }
  *   }
  * }
@@ -56,17 +57,21 @@ export async function updatePackageJSONDependencies(
   const packageJSONPath = await getFilePath("package.json", filePathOrDirPath);
   const packageRoot = path.dirname(packageJSONPath);
   const packagesToIgnore = await getPackagesToIgnore(packageRoot);
+  const packageJSON = await getPackageJSON(packageJSONPath);
+  const hasWorkspaces = isObject(packageJSON["workspaces"]);
 
   const packageJSONChanged = await (quiet
     ? runNPMCheckUpdatesQuiet(
         packageJSONPath,
         packagesToIgnore,
         packagesWithoutCooldown,
+        hasWorkspaces,
       )
     : runNPMCheckUpdates(
         packageJSONPath,
         packagesToIgnore,
         packagesWithoutCooldown,
+        hasWorkspaces,
         packageRoot,
       ));
 
@@ -78,12 +83,29 @@ export async function updatePackageJSONDependencies(
     });
     const packageManager =
       (await getPackageManagerForProject(packageRoot)) ?? PackageManager.npm;
-    const command = getPackageManagerInstallCommand(packageManager);
-    const commandParts = command.split(" ");
-    await $$`${commandParts}`;
+    const installArgs = getPackageManagerInstallArgs(packageManager);
+    await $$`${installArgs}`;
   }
 
   return packageJSONChanged;
+}
+
+function getNCUArgs(
+  cooldown: string,
+  packagesToReject: readonly string[],
+  hasWorkspaces: boolean,
+): readonly string[] {
+  const args = ["--upgrade", "--cooldown", cooldown];
+
+  if (packagesToReject.length > 0) {
+    args.push("--reject", packagesToReject.join(","));
+  }
+
+  if (hasWorkspaces) {
+    args.push("--workspaces");
+  }
+
+  return args;
 }
 
 /**
@@ -151,15 +173,11 @@ async function runNPMCheckUpdates(
   packageJSONPath: string,
   packagesToIgnore: readonly string[],
   packagesWithoutCooldown: readonly string[],
+  hasWorkspaces: boolean,
   packageRoot: string,
 ): Promise<boolean> {
   const $$ = $({ cwd: packageRoot });
   const oldPackageJSONString = await readFile(packageJSONPath);
-
-  const packageJSON: unknown = JSON.parse(oldPackageJSONString);
-  assertObject(packageJSON, `Failed to parse the file: ${packageJSONPath}`);
-  const { workspaces } = packageJSON;
-  const packageJSONHasWorkspaces = isObject(workspaces);
 
   // - We invoke the "ncu" bin alias instead of the equivalently-functional "npm-check-updates" bin.
   //   On Windows, Bun generates manifest-less ".exe" bin shims; since "npm-check-updates.exe"
@@ -168,32 +186,16 @@ async function runNPMCheckUpdates(
   //   name contains none of the trigger keywords, so it spawns normally.
   // - "--upgrade" is necessary because `npm-check-updates` will be a no-op by default (i.e., it
   //   only displays what is upgradeable).
-  let command = `ncu --upgrade --cooldown ${COOLDOWN_DURATION}`;
-  const packagesToRejectWithCooldown = [
-    ...packagesToIgnore,
-    ...packagesWithoutCooldown,
-  ];
-  if (packagesToRejectWithCooldown.length > 0) {
-    command += ` --reject ${packagesToRejectWithCooldown.join(",")}`;
-  }
-  if (packageJSONHasWorkspaces) {
-    command += " --workspaces";
-  }
-
-  const commandParts = command.split(" ");
-  await $$`${commandParts}`;
+  const args = getNCUArgs(
+    COOLDOWN_DURATION,
+    [...packagesToIgnore, ...packagesWithoutCooldown],
+    hasWorkspaces,
+  );
+  await $$`ncu ${args}`;
 
   if (packagesWithoutCooldown.length > 0) {
-    let noCooldownCommand = `ncu --upgrade --cooldown 0 --filter ${packagesWithoutCooldown.join(",")}`;
-    if (packagesToIgnore.length > 0) {
-      noCooldownCommand += ` --reject ${packagesToIgnore.join(",")}`;
-    }
-    if (packageJSONHasWorkspaces) {
-      noCooldownCommand += " --workspaces";
-    }
-
-    const noCooldownCommandParts = noCooldownCommand.split(" ");
-    await $$`${noCooldownCommandParts}`;
+    const noCooldownArgs = getNCUArgs("0", packagesToIgnore, hasWorkspaces);
+    await $$`ncu ${noCooldownArgs} --filter ${packagesWithoutCooldown.join(",")}`;
   }
 
   const newPackageJSONString = await readFile(packageJSONPath);
@@ -210,13 +212,8 @@ async function runNPMCheckUpdatesQuiet(
   packageJSONPath: string,
   packagesToIgnore: readonly string[],
   packagesWithoutCooldown: readonly string[],
+  hasWorkspaces: boolean,
 ): Promise<boolean> {
-  const packageJSONString = await readFile(packageJSONPath);
-  const packageJSON: unknown = JSON.parse(packageJSONString);
-  assertObject(packageJSON, `Failed to parse the file: ${packageJSONPath}`);
-  const { workspaces } = packageJSON;
-  const packageJSONHasWorkspaces = isObject(workspaces);
-
   // We need to perform a dynamic import for "npm-check-updates" since the module has side effects:
   // https://github.com/raineorshine/npm-check-updates/issues/1524
   const npmCheckUpdates = await import("npm-check-updates");
@@ -228,7 +225,7 @@ async function runNPMCheckUpdatesQuiet(
     packageFile: packageJSONPath,
     reject: packagesToIgnore,
     upgrade: true,
-    workspaces: packageJSONHasWorkspaces,
+    workspaces: hasWorkspaces,
   });
 
   return isObject(upgradedPackages) && Object.keys(upgradedPackages).length > 0;

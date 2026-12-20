@@ -146,7 +146,7 @@ export function emptyArray(array: unknown[]): void {
  * const results = await filterAsync(things, async (thing) => await filterFunc(thing));
  * ```
  *
- * (This is an abstraction around `Promise.all`.)
+ * (This is an abstraction around the `mapAsync` function.)
  */
 export async function filterAsync<T>(
   array: readonly T[],
@@ -156,11 +156,8 @@ export async function filterAsync<T>(
     array: readonly T[],
   ) => Promise<boolean>,
 ): Promise<readonly T[]> {
-  const results = await Promise.all(
-    array.map(async (element, index) => await predicate(element, index, array)),
-  );
-
-  return array.filter((_, index) => results[index] === true);
+  const results = await mapAsync(array, predicate);
+  return array.filter((_element, index) => results[index] === true);
 }
 
 /**
@@ -207,7 +204,7 @@ export function filterMap<OldT, NewT>(
  * const results = await asyncFilterMap(things, someFunc);
  * ```
  *
- * (This is an abstraction around `Promise.all`.)
+ * (This is an abstraction around the `mapAsync` function.)
  */
 export async function filterMapAsync<OldT, NewT>(
   array: readonly OldT[],
@@ -217,11 +214,8 @@ export async function filterMapAsync<OldT, NewT>(
     array: readonly OldT[],
   ) => Promise<NewT | undefined>,
 ): Promise<readonly NewT[]> {
-  const promises = array.map(
-    async (element, index) => await predicate(element, index, array),
-  );
-  const results = await Promise.all(promises);
-  return results.filter((item) => item !== undefined);
+  const results = await mapAsync(array, predicate);
+  return results.filter((result) => result !== undefined);
 }
 
 /**

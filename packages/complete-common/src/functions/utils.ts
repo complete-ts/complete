@@ -21,7 +21,7 @@ const INTEGER_REGEX = /^-?\d+$/v;
  *
  * - `eRange(2)` returns `[0, 1]`.
  * - `eRange(3)` returns `[0, 1, 2]`.
- * - `eRange(-3)` returns `[0, -1, -2]`.
+ * - `eRange(-3)` returns `[]`.
  * - `eRange(1, 3)` returns `[1, 2]`.
  * - `eRange(2, 5)` returns `[2, 3, 4]`.
  * - `eRange(5, 2)` returns `[]`.
@@ -36,7 +36,8 @@ const INTEGER_REGEX = /^-?\d+$/v;
  * @param start The integer to start at.
  * @param end Optional. The integer to end at. If not specified, then the start will be 0 and the
  *            first argument will be the end.
- * @param increment Optional. The increment to use. Default is 1.
+ * @param increment Optional. The increment to use. Must be a positive number. Default is 1.
+ * @throws If the increment is not a positive number.
  */
 export function* eRange(
   start: number,
@@ -46,6 +47,12 @@ export function* eRange(
   if (end === undefined) {
     yield* eRange(0, start, increment);
     return;
+  }
+
+  if (!(increment > 0)) {
+    throw new Error(
+      `The increment must be a positive number, but it was: ${increment}`,
+    );
   }
 
   for (let i = start; i < end; i += increment) {
@@ -63,7 +70,7 @@ export function* eRange(
  *
  * - `iRange(2)` returns `[0, 1, 2]`.
  * - `iRange(3)` returns `[0, 1, 2, 3]`.
- * - `iRange(-3)` returns `[0, -1, -2, -3]`.
+ * - `iRange(-3)` returns `[]`.
  * - `iRange(1, 3)` returns `[1, 2, 3]`.
  * - `iRange(2, 5)` returns `[2, 3, 4, 5]`.
  * - `iRange(5, 2)` returns `[]`.
@@ -78,7 +85,8 @@ export function* eRange(
  * @param start The integer to start at.
  * @param end Optional. The integer to end at. If not specified, then the start will be 0 and the
  *            first argument will be the end.
- * @param increment Optional. The increment to use. Default is 1.
+ * @param increment Optional. The increment to use. Must be a positive number. Default is 1.
+ * @throws If the increment is not a positive number.
  */
 export function* iRange(
   start: number,
