@@ -1,5 +1,6 @@
-import { buildScript, buildWithUnbuild } from "complete-node";
+import { $, buildScript, fixMonorepoPackageDistDirectory } from "complete-node";
 
 await buildScript(import.meta.dirname, async (packageRoot) => {
-  await buildWithUnbuild(packageRoot);
+  await $`tsc`;
+  await fixMonorepoPackageDistDirectory(packageRoot);
 });

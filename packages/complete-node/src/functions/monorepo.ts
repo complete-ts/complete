@@ -5,6 +5,7 @@
  */
 
 import { filterAsync, mapAsync } from "complete-common";
+import fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import {
@@ -59,15 +60,21 @@ export async function fixMonorepoPackageDistDirectory(
   const projectName = path.basename(packageRoot);
   const outDir = path.join(packageRoot, "dist");
   const realOutDir = path.join(outDir, "packages", projectName);
-  const tempPath = path.join(os.tmpdir(), projectName);
-  await deleteFileOrDirectory(tempPath);
-  await moveFileOrDirectory(realOutDir, tempPath);
-  await deleteFileOrDirectory(outDir);
-  await moveFileOrDirectory(tempPath, outDir);
+  const tempDirectory = await fs.mkdtemp(
+    path.join(os.tmpdir(), `${projectName}-`),
+  );
+  const tempPath = path.join(tempDirectory, projectName);
+  try {
+    await moveFileOrDirectory(realOutDir, tempPath);
+    await deleteFileOrDirectory(outDir);
+    await moveFileOrDirectory(tempPath, outDir);
+  } finally {
+    await deleteFileOrDirectory(tempDirectory);
+  }
 
   /**
-   * After moving the declaration map files to a different directory, the relative path to the "src"
-   * directory will be broken.
+   * After moving the source map and declaration map files to a different directory, the relative
+   * path to the "src" directory will be broken.
    *
    * For example:
    *
@@ -81,10 +88,9 @@ export async function fixMonorepoPackageDistDirectory(
    * {"version":3,"file":"index.d.ts","sourceRoot":"","sources":["../src/index.ts"]
    * ```
    */
-  const extension = ".d.ts.map";
   const filePaths = await getFilePathsInDirectory(outDir, "files", true);
   const filePathsWithExtension = filePaths.filter((filePath) =>
-    filePath.endsWith(extension),
+    filePath.endsWith(".map"),
   );
   await mapAsync(filePathsWithExtension, async (filePath) => {
     const fileContents = await readFile(filePath);

@@ -19,15 +19,9 @@ const config = {
     "packages/complete-cli": {
       ignore: ["file-templates/**"],
     },
-    "packages/complete-common": {
-      ignoreDependencies: ["unbuild"], // Used by "buildWithUnbuild" in: scripts/build.ts
-    },
     "packages/complete-lint": {
       // Since this is a meta-package, Knip will think all of the dependencies are unused.
       ignoreDependencies: [".+"],
-    },
-    "packages/complete-node": {
-      ignoreDependencies: ["unbuild"], // Used by "buildWithUnbuild" in: scripts/build.ts
     },
     "packages/docs": {
       entry: ["homepage.mdx"],
@@ -45,9 +39,6 @@ const config = {
       ignoreDependencies: [
         "prettier", // Used in: eslint-doc-generator.config.mjs
       ],
-    },
-    "packages/markdownlint-rule-complete": {
-      ignoreDependencies: ["unbuild"], // Used by "buildWithUnbuild" in: scripts/build.ts
     },
   },
 };
