@@ -56,11 +56,10 @@ const DEFAULT_LINT_COMMANDS = [
 /**
  * The type of the function passed to the `script` helper function. (And the related helper
  * functions.)
+ *
+ * @param packageRoot The full path to the directory where the closest "package.json" is located.
  */
-export type ScriptCallback = (
-  /** The full path to the directory where the closest "package.json" is located. */
-  packageRoot: string,
-) => Promise<void> | void;
+export type ScriptCallback = (packageRoot: string) => Promise<void> | void;
 
 /**
  * Removes the "dist" directory (if it exists), then runs the provided logic.

@@ -182,6 +182,7 @@ export const baseJSDoc = defineConfig(
 
       "jsdoc/require-next-description": "error",
       "jsdoc/require-next-type": "error",
+
       /** Configured to only apply when there are one or more parameters. */
       "jsdoc/require-param": [
         "error",
@@ -194,6 +195,7 @@ export const baseJSDoc = defineConfig(
           ],
         },
       ],
+
       /** The `contexts` option is set to `any` to make the rule stricter. */
       "jsdoc/require-param-description": ["error", { contexts: ["any"] }],
 
@@ -202,6 +204,7 @@ export const baseJSDoc = defineConfig(
 
       /** Disabled because it is not needed in TypeScript. */
       "jsdoc/require-param-type": "off",
+
       /** Disabled because it is not needed in TypeScript. */
       "jsdoc/require-property": "off",
 
@@ -220,6 +223,7 @@ export const baseJSDoc = defineConfig(
 
       /** Disabled because it is overboard for every function to document every return value. */
       "jsdoc/require-returns-check": "off",
+
       /** The `contexts` option is set to `any` to make the rule stricter. */
       "jsdoc/require-returns-description": ["error", { contexts: ["any"] }],
 

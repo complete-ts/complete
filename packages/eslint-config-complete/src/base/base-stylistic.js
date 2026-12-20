@@ -11,6 +11,25 @@ export const baseStylistic = defineConfig({
   },
 
   rules: {
+    /**
+     * Require a blank line before a block comment, unless it is the first thing in its scope.
+     * (Prettier keeps existing blank lines, but it does not add new ones.)
+     */
+    "@stylistic/lines-around-comment": [
+      "error",
+      {
+        allowArrayStart: true,
+        allowBlockStart: true,
+        allowClassStart: true,
+        allowEnumStart: true,
+        allowInterfaceStart: true,
+        allowModuleStart: true,
+        allowObjectStart: true,
+        allowTypeStart: true,
+        beforeBlockComment: true,
+      },
+    ],
+
     /** This rule is not handled by Prettier, so we must use ESLint to enforce it. */
     "@stylistic/lines-between-class-members": [
       "error",
