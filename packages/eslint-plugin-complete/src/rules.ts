@@ -11,6 +11,7 @@ import { formatJSDocComments } from "./rules/format-jsdoc-comments.js";
 import { formatLineComments } from "./rules/format-line-comments.js";
 import { jsdocCodeBlockLanguage } from "./rules/jsdoc-code-block-language.js";
 import { newlineBetweenSwitchCase } from "./rules/newline-between-switch-case.js";
+import { noBlankLinesBetweenUncommentedProperties } from "./rules/no-blank-lines-between-uncommented-properties.js";
 import { noConsecutiveJSDoc } from "./rules/no-consecutive-jsdoc.js";
 import { noEmptyJSDoc } from "./rules/no-empty-jsdoc.js";
 import { noEmptyLineComments } from "./rules/no-empty-line-comments.js";
@@ -62,6 +63,8 @@ export const rules = {
   "format-line-comments": formatLineComments,
   "jsdoc-code-block-language": jsdocCodeBlockLanguage,
   "newline-between-switch-case": newlineBetweenSwitchCase,
+  "no-blank-lines-between-uncommented-properties":
+    noBlankLinesBetweenUncommentedProperties,
   "no-consecutive-jsdoc": noConsecutiveJSDoc,
   "no-empty-jsdoc": noEmptyJSDoc,
   "no-empty-line-comments": noEmptyLineComments,
