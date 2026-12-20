@@ -58,7 +58,7 @@
     },
     "packages/complete-lint": {
       "name": "complete-lint",
-      "version": "5.28.8",
+      "version": "5.29.0",
       "dependencies": {
         "@types/bun": "catalog:",
         "@types/node": "catalog:",
