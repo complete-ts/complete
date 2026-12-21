@@ -4,6 +4,7 @@ import {
   getPackageJSONDependencies,
   getPackageJSONField,
   getPackageJSONFieldMandatory,
+  getPackageJSONFieldsMandatory,
   getPackageJSONScripts,
   getPackageJSONVersion,
   packageJSONHasCatalog,
@@ -80,6 +81,24 @@ describe("getPackageJSONFieldMandatory", () => {
 
   test("should throw for a missing field", async () => {
     await rejects(getPackageJSONFieldMandatory(PACKAGE_JSON, "description"));
+  });
+});
+
+describe("getPackageJSONFieldsMandatory", () => {
+  test("should get multiple string fields", async () => {
+    deepStrictEqual(
+      await getPackageJSONFieldsMandatory(PACKAGE_JSON, "name", "version"),
+      {
+        name: "foo",
+        version: "1.2.3",
+      },
+    );
+  });
+
+  test("should throw for a missing field", async () => {
+    await rejects(
+      getPackageJSONFieldsMandatory(PACKAGE_JSON, "name", "description"),
+    );
   });
 });
 

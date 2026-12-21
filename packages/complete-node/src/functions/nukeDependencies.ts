@@ -1,10 +1,10 @@
 import path from "node:path";
 import { PackageManager } from "../enums/PackageManager.js";
-import { getPackageManagerInstallArgs } from "../internal.js";
 import { $ } from "./execa.js";
 import { assertFile, deleteFileOrDirectory } from "./file.js";
 import {
   getPackageManagerForProject,
+  getPackageManagerInstallArgs,
   getPackageManagerLockFileName,
 } from "./packageManager.js";
 

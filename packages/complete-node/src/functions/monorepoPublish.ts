@@ -14,8 +14,7 @@ import {
   reverseObject,
 } from "complete-common";
 import path from "node:path";
-import { PackageManager } from "../enums/PackageManager.js";
-import { getPackageManagerInstallArgs, getPackageRoot } from "../internal.js";
+import { getPackageRoot } from "../internal.js";
 import { $ } from "./execa.js";
 import { assertDirectory } from "./file.js";
 import { getGitBranchName, isGitDirectoryClean } from "./git.js";
@@ -30,7 +29,9 @@ import {
 } from "./packageJSON.js";
 import {
   getPackageManagerForProject,
+  getPackageManagerInstallArgs,
   getPackageManagerLockFileName,
+  getPackageManagerPublishCommand,
 } from "./packageManager.js";
 import { printSuccess } from "./scriptHelpers.js";
 import { updatePackageJSONDependencies } from "./update.js";
@@ -178,7 +179,7 @@ export async function monorepoPublish(
   // (Defer doing a "git push" until the end so that we only trigger a single CI run.)
 
   // Upload the package to npm.
-  const command = packageManager === PackageManager.bun ? "bun" : "npm";
+  const command = getPackageManagerPublishCommand(packageManager);
   const npmTag = isDev ? "next" : "latest";
   // - The "--access=public" flag is only technically needed for the first publish (unless the
   //   package is a scoped package), but it is saved here for posterity.

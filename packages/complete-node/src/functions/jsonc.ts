@@ -5,7 +5,8 @@
  * @module
  */
 
-import { parse } from "jsonc-parser";
+import type { ParseError } from "jsonc-parser";
+import { parse, printParseErrorCode } from "jsonc-parser";
 import { readFile } from "./readWrite.js";
 
 /**
@@ -17,13 +18,18 @@ import { readFile } from "./readWrite.js";
 export async function getJSONC(filePath: string): Promise<unknown> {
   const fileContents = await readFile(filePath);
 
-  let json: unknown;
-  try {
-    json = parse(fileContents);
-  } catch (error) {
-    throw new Error(`Failed to parse a file as JSONC: ${filePath}`, {
-      cause: error,
-    });
+  const errors: ParseError[] = [];
+  const json: unknown = parse(fileContents, errors, {
+    allowTrailingComma: true,
+  });
+  if (errors.length > 0) {
+    const errorDescriptions = errors.map(
+      (error) =>
+        `${printParseErrorCode(error.error)} at offset ${error.offset}`,
+    );
+    throw new Error(
+      `Failed to parse a file as JSONC: ${filePath}\n${errorDescriptions.join("\n")}`,
+    );
   }
 
   return json;

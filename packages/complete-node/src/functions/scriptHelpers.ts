@@ -24,6 +24,8 @@ import { readFile, writeFile } from "./readWrite.js";
 import { isBunRuntime } from "./runtime.js";
 import { getArgs } from "./utils.js";
 
+export { sleep } from "complete-common";
+
 /** This should match what is listed in the "complete-lint/website-root.md" file. */
 const DEFAULT_LINT_COMMANDS = [
   // Use TypeScript to type-check the code.
@@ -113,7 +115,7 @@ export async function testScript(
  * @param importMetaDirname The value of `import.meta.dirname` (so that this function can find the
  *                          package root).
  * @param func The function that contains the build logic for the particular script. This is passed
- *             the path to the package root. (See the `ScriptCallbackData` interface.)
+ *             the path to the package root. (See the `ScriptCallback` type.)
  * @param verb Optional. The verb for when the script completes. For example, "built".
  * @throws If the provided function fails.
  */
@@ -399,15 +401,4 @@ export function echo(...args: readonly unknown[]): void {
 /** Alias for "process.exit". */
 export function exit(code = 0): never {
   return process.exit(code);
-}
-
-/**
- * Helper function to sleep for a certain number of seconds.
- *
- * Under the hood, this uses promises with `setTimeout`.
- */
-export async function sleep(seconds: number): Promise<void> {
-  await new Promise<void>((resolve) => {
-    setTimeout(resolve, seconds * 1000);
-  });
 }

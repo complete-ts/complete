@@ -112,6 +112,17 @@ export async function getPackageManagerForProject(
 }
 
 /**
+ * Helper function to get the install command for a package manager as an array of arguments,
+ * suitable for passing to a function that spawns a process. For example, the arguments for npm are:
+ * `["npm", "install"]`
+ */
+export function getPackageManagerInstallArgs(
+  packageManager: PackageManager,
+): readonly string[] {
+  return [packageManager, "install"];
+}
+
+/**
  * Helper function to get the continuous integration install command for a package manager. For
  * example, the command for npm is: `npm ci`
  */
@@ -128,7 +139,7 @@ export function getPackageManagerInstallCICommand(
 export function getPackageManagerInstallCommand(
   packageManager: PackageManager,
 ): string {
-  return `${packageManager} install`;
+  return getPackageManagerInstallArgs(packageManager).join(" ");
 }
 
 /**
@@ -144,6 +155,17 @@ export function getPackageManagerLockFileName(
 /** Helper function to get an array containing every package manager lock file name. */
 export function getPackageManagerLockFileNames(): readonly string[] {
   return PACKAGE_MANAGER_LOCK_FILE_NAMES;
+}
+
+/**
+ * Helper function to get the program used to publish a package for a package manager. Bun has its
+ * own publish command, but every other package manager uses npm. For example, the command for pnpm
+ * is: `npm`
+ */
+export function getPackageManagerPublishCommand(
+  packageManager: PackageManager,
+): string {
+  return packageManager === PackageManager.bun ? "bun" : "npm";
 }
 
 /**

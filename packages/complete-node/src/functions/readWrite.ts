@@ -36,19 +36,7 @@ export async function deleteLineInFile(
   filePath: string,
   lineNumber: number,
 ): Promise<void> {
-  const fileContents = await readFile(filePath);
-  const lines = fileContents.split("\n");
-  const index = lineNumber - 1;
-
-  if (lines[index] === undefined) {
-    throw new Error(
-      `Failed to replace line ${lineNumber} in text file "${filePath}" due to that line not existing.`,
-    );
-  }
-
-  lines.splice(index, 1);
-  const newFileContents = lines.join("\n");
-  await writeFile(filePath, newFileContents);
+  await spliceLineInFile(filePath, lineNumber, "delete");
 }
 
 /**
@@ -92,19 +80,7 @@ export async function replaceLineInFile(
   lineNumber: number,
   newLine: string,
 ): Promise<void> {
-  const fileContents = await readFile(filePath);
-  const lines = fileContents.split("\n");
-  const index = lineNumber - 1;
-  const oldLine = lines[index];
-  if (oldLine === undefined) {
-    throw new Error(
-      `Failed to replace line ${lineNumber} in text file "${filePath}" due to that line not existing.`,
-    );
-  }
-
-  lines[index] = newLine;
-  const newFileContents = lines.join("\n");
-  await writeFile(filePath, newFileContents);
+  await spliceLineInFile(filePath, lineNumber, "replace", newLine);
 }
 
 /**
@@ -137,4 +113,25 @@ export async function writeFile(filePath: string, data: string): Promise<void> {
       cause: error,
     });
   }
+}
+
+async function spliceLineInFile(
+  filePath: string,
+  lineNumber: number,
+  verb: "delete" | "replace",
+  ...replacementLines: readonly string[]
+) {
+  const fileContents = await readFile(filePath);
+  const lines = fileContents.split("\n");
+  const index = lineNumber - 1;
+
+  if (lines[index] === undefined) {
+    throw new Error(
+      `Failed to ${verb} line ${lineNumber} in text file "${filePath}" due to that line not existing.`,
+    );
+  }
+
+  lines.splice(index, 1, ...replacementLines);
+  const newFileContents = lines.join("\n");
+  await writeFile(filePath, newFileContents);
 }

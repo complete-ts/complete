@@ -9,10 +9,12 @@ import {
   getPackageManagerAddDevCommand,
   getPackageManagerExecCommand,
   getPackageManagerForProject,
+  getPackageManagerInstallArgs,
   getPackageManagerInstallCICommand,
   getPackageManagerInstallCommand,
   getPackageManagerLockFileName,
   getPackageManagerLockFileNames,
+  getPackageManagerPublishCommand,
 } from "../../src/functions/packageManager.js";
 
 describe("getPackageManagerAddCommand", () => {
@@ -119,5 +121,27 @@ describe("getPackageManagerForProject", () => {
         recursive: true,
       });
     }
+  });
+});
+
+describe("getPackageManagerInstallArgs", () => {
+  test("should return the install arguments", () => {
+    deepStrictEqual(getPackageManagerInstallArgs(PackageManager.npm), [
+      "npm",
+      "install",
+    ]);
+    deepStrictEqual(getPackageManagerInstallArgs(PackageManager.bun), [
+      "bun",
+      "install",
+    ]);
+  });
+});
+
+describe("getPackageManagerPublishCommand", () => {
+  test("should return the publish command", () => {
+    equal(getPackageManagerPublishCommand(PackageManager.npm), "npm");
+    equal(getPackageManagerPublishCommand(PackageManager.yarn), "npm");
+    equal(getPackageManagerPublishCommand(PackageManager.pnpm), "npm");
+    equal(getPackageManagerPublishCommand(PackageManager.bun), "bun");
   });
 });

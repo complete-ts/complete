@@ -57,28 +57,11 @@ export async function getPackageJSONDependencies(
   dependencyType: DependencyType = "dependencies",
 ): Promise<Record<string, string> | undefined> {
   const packageJSON = await resolvePackageJSON(filePathOrDirPathOrRecord);
-
-  const field = packageJSON[dependencyType];
-  if (field === undefined) {
-    return undefined;
-  }
-
-  const suffix = getErrorMessageSuffix(filePathOrDirPathOrRecord);
-
-  if (!isObject(field)) {
-    throw new Error(
-      `Failed to parse the "${dependencyType}" field as an object in a "package.json" file${suffix}`,
-    );
-  }
-
-  for (const [key, value] of Object.entries(field)) {
-    assertString(
-      value,
-      `Failed to parse the "${dependencyType}" --> "${key}" field as a string in a "package.json" file${suffix}`,
-    );
-  }
-
-  return field as Record<string, string>;
+  return getStringRecordField(
+    packageJSON,
+    dependencyType,
+    filePathOrDirPathOrRecord,
+  );
 }
 
 /**
@@ -130,16 +113,18 @@ export async function getPackageJSONFieldMandatory(
  * will throw an error if the "package.json" file cannot be found or any of the fields do not exist
  * or any of the fields are not strings.
  *
- * @param filePathOrDirPath Either the path to a "package.json" file or the path to a directory
- *                          which contains a "package.json" file. If undefined is passed, the
- *                          current working directory will be used.
+ * @param filePathOrDirPathOrRecord Either the path to a "package.json" file, the path to a
+ *                                 directory which contains a "package.json" file, or a parsed
+ *                                 JavaScript object from a JSON file. If undefined is passed, the
+ *                                 current working directory will be used.
  * @param fieldNames The names of the fields to retrieve.
  */
 export async function getPackageJSONFieldsMandatory<T extends string>(
-  filePathOrDirPath: string | undefined,
+  filePathOrDirPathOrRecord:
+    string | ReadonlyRecord<string, unknown> | undefined,
   ...fieldNames: readonly T[]
 ): Promise<Record<T, string>> {
-  const packageJSON = await getPackageJSON(filePathOrDirPath);
+  const packageJSON = await resolvePackageJSON(filePathOrDirPathOrRecord);
 
   const fields: Partial<Record<T, string>> = {};
 
@@ -147,7 +132,7 @@ export async function getPackageJSONFieldsMandatory<T extends string>(
     fields[fieldName] = getMandatoryStringField(
       packageJSON,
       fieldName,
-      filePathOrDirPath,
+      filePathOrDirPathOrRecord,
     );
   }
 
@@ -167,26 +152,12 @@ export async function getPackageJSONFieldsMandatory<T extends string>(
 export async function getPackageJSONScripts(
   filePathOrDirPathOrRecord?: string | ReadonlyRecord<string, unknown>,
 ): Promise<Record<string, string> | undefined> {
-  const { scripts } = await resolvePackageJSON(filePathOrDirPathOrRecord);
-  if (scripts === undefined) {
-    return undefined;
-  }
-
-  const suffix = getErrorMessageSuffix(filePathOrDirPathOrRecord);
-
-  assertObject(
-    scripts,
-    `Failed to parse the "scripts" field as an object in a "package.json" file${suffix}`,
+  const packageJSON = await resolvePackageJSON(filePathOrDirPathOrRecord);
+  return getStringRecordField(
+    packageJSON,
+    "scripts",
+    filePathOrDirPathOrRecord,
   );
-
-  for (const [key, value] of Object.entries(scripts)) {
-    assertString(
-      value,
-      `Failed to parse the "scripts" --> "${key}" field as a string in a "package.json" file${suffix}`,
-    );
-  }
-
-  return scripts as Record<string, string>;
 }
 
 /**
@@ -329,6 +300,35 @@ function getStringField(
   );
 
   return field;
+}
+
+/** For fields that must be an object containing only string values, like "scripts". */
+function getStringRecordField(
+  packageJSON: ReadonlyRecord<string, unknown>,
+  fieldName: string,
+  filePathOrDirPathOrRecord:
+    string | ReadonlyRecord<string, unknown> | undefined,
+): Record<string, string> | undefined {
+  const field = packageJSON[fieldName];
+  if (field === undefined) {
+    return undefined;
+  }
+
+  const suffix = getErrorMessageSuffix(filePathOrDirPathOrRecord);
+
+  assertObject(
+    field,
+    `Failed to parse the "${fieldName}" field as an object in a "package.json" file${suffix}`,
+  );
+
+  for (const [key, value] of Object.entries(field)) {
+    assertString(
+      value,
+      `Failed to parse the "${fieldName}" --> "${key}" field as a string in a "package.json" file${suffix}`,
+    );
+  }
+
+  return field as Record<string, string>;
 }
 
 async function resolvePackageJSON(

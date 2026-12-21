@@ -7,15 +7,15 @@
 import { assertObject, isObject } from "complete-common";
 import path from "node:path";
 import { PackageManager } from "../enums/PackageManager.js";
-import {
-  DEPENDENCY_TYPES_TO_CHECK,
-  getPackageManagerInstallArgs,
-} from "../internal.js";
+import { DEPENDENCY_TYPES_TO_CHECK } from "../internal.js";
 import { $ } from "./execa.js";
 import { getFilePath, isFile } from "./file.js";
 import { getJSONC } from "./jsonc.js";
 import { getPackageJSON } from "./packageJSON.js";
-import { getPackageManagerForProject } from "./packageManager.js";
+import {
+  getPackageManagerForProject,
+  getPackageManagerInstallArgs,
+} from "./packageManager.js";
 import { readFile } from "./readWrite.js";
 
 const COOLDOWN_DURATION = "7d";
@@ -56,7 +56,7 @@ export async function updatePackageJSONDependencies(
 ): Promise<boolean> {
   const packageJSONPath = await getFilePath("package.json", filePathOrDirPath);
   const packageRoot = path.dirname(packageJSONPath);
-  const packagesToIgnore = await getPackagesToIgnore(packageRoot);
+  const packagesToIgnore = await getPackagesToIgnore(packageRoot, quiet);
   const packageJSON = await getPackageJSON(packageJSONPath);
   const hasWorkspaces = isObject(packageJSON["workspaces"]);
 
@@ -114,6 +114,7 @@ function getNCUArgs(
  */
 async function getPackagesToIgnore(
   packageRoot: string,
+  quiet: boolean,
 ): Promise<readonly string[]> {
   const metadataPath = path.join(packageRoot, "package-metadata.json");
   const metadataExists = await isFile(metadataPath);
@@ -121,9 +122,11 @@ async function getPackagesToIgnore(
     return [];
   }
 
-  console.log(
-    'A "package-metadata.json" was found; looking for dependencies to ignore.',
-  );
+  if (!quiet) {
+    console.log(
+      'A "package-metadata.json" was found; looking for dependencies to ignore.',
+    );
+  }
   const metadata = await getJSONC(metadataPath);
   assertObject(metadata, `The "${metadataPath}" file was not an object.`);
 
@@ -148,7 +151,7 @@ async function getPackagesToIgnore(
       }
 
       const lockReason = dependencyObject["lock-reason"];
-      if (typeof lockReason === "string") {
+      if (!quiet && typeof lockReason === "string") {
         console.log(
           `Skipping update of ${dependencyType} of "${dependencyName}" because: ${lockReason}`,
         );

@@ -1,5 +1,4 @@
 import { packageDirectory } from "package-directory";
-import type { PackageManager } from "./enums/PackageManager.js";
 import type { DependencyType } from "./types/DependencyType.js";
 
 export const DEPENDENCY_TYPES_TO_CHECK = [
@@ -18,10 +17,4 @@ export async function getPackageRoot(
   }
 
   return packageRoot;
-}
-
-export function getPackageManagerInstallArgs(
-  packageManager: PackageManager,
-): readonly string[] {
-  return [packageManager, "install"];
 }
