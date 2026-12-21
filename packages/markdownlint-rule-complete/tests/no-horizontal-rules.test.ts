@@ -1,4 +1,5 @@
-import { expect, test } from "bun:test";
+import { equal } from "node:assert/strict";
+import { test } from "node:test";
 import noHorizontalRules from "../src/rules/no-horizontal-rules.js";
 import { testMarkdownlintRule } from "./utils.js";
 
@@ -31,6 +32,6 @@ baz
 foo
 `;
   const { errors, fixed } = testMarkdownlintRule(noHorizontalRules, input);
-  expect(errors).toHaveLength(3);
-  expect(fixed).toBe(output);
+  equal(errors.length, 3);
+  equal(fixed, output);
 });

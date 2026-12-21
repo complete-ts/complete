@@ -1,4 +1,5 @@
-import { expect, test } from "bun:test";
+import { equal } from "node:assert/strict";
+import { test } from "node:test";
 import noUnconventionalCodeBlocks from "../src/rules/no-unconventional-code-blocks.js";
 import { testMarkdownlintRule } from "./utils.js";
 
@@ -17,6 +18,6 @@ ls
     noUnconventionalCodeBlocks,
     input,
   );
-  expect(errors).toHaveLength(1);
-  expect(fixed).toBe(output);
+  equal(errors.length, 1);
+  equal(fixed, output);
 });

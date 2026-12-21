@@ -1,4 +1,5 @@
-import { expect, test } from "bun:test";
+import { equal } from "node:assert/strict";
+import { test } from "node:test";
 import noBoldHeaders from "../src/rules/no-bold-headers.js";
 import { testMarkdownlintRule } from "./utils.js";
 
@@ -18,8 +19,8 @@ test("no-bold-headers", () => {
 ### Partially Bold
 `;
   const { errors, fixed } = testMarkdownlintRule(noBoldHeaders, input);
-  expect(errors).toHaveLength(3);
-  expect(fixed).toBe(output);
+  equal(errors.length, 3);
+  equal(fixed, output);
 });
 
 test("no-bold-headers with underlined headers", () => {
@@ -45,5 +46,5 @@ text
 text
 `;
   const { fixed } = testMarkdownlintRule(noBoldHeaders, input);
-  expect(fixed).toBe(output);
+  equal(fixed, output);
 });

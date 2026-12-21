@@ -1,4 +1,5 @@
-import { expect, test } from "bun:test";
+import { equal } from "node:assert/strict";
+import { test } from "node:test";
 import noSpaceBeforePunctuation from "../src/rules/no-space-before-punctuation.js";
 import { testMarkdownlintRule } from "./utils.js";
 
@@ -8,8 +9,8 @@ test("no-space-before-punctuation", () => {
     noSpaceBeforePunctuation,
     input,
   );
-  expect(errors).toHaveLength(6);
-  expect(fixed).toBe("Hello. World, and more. Multiple. Spaces, Here.");
+  equal(errors.length, 6);
+  equal(fixed, "Hello. World, and more. Multiple. Spaces, Here.");
 });
 
 test("code blocks", () => {
@@ -21,18 +22,18 @@ black . --check
 \`\`\`
 `;
   const { errors } = testMarkdownlintRule(noSpaceBeforePunctuation, input);
-  expect(errors).toHaveLength(0);
+  equal(errors.length, 0);
 });
 
 test("allows specific phrases", () => {
   const input =
     "Access to .NET types, COM objects, and custom functions is restricted.";
   const { errors } = testMarkdownlintRule(noSpaceBeforePunctuation, input);
-  expect(errors).toHaveLength(0);
+  equal(errors.length, 0);
 });
 
 test("multiple spaces", () => {
   const input = "Hello  . World";
   const { fixed } = testMarkdownlintRule(noSpaceBeforePunctuation, input);
-  expect(fixed).toBe("Hello. World");
+  equal(fixed, "Hello. World");
 });
