@@ -1,5 +1,10 @@
 import esLintPluginImportX from "eslint-plugin-import-x";
 import { defineConfig } from "eslint/config";
+import {
+  CONFIG_FILES,
+  ESLINT_CONFIG_FILES,
+  JAVASCRIPT_FILES,
+} from "../globs.js";
 
 /**
  * @type {Record<string, import("@typescript-eslint/utils").TSESLint.SharedConfig.RuleEntry>}
@@ -40,8 +45,7 @@ const HELPFUL_WARNINGS = {
         "**/test/**", // Files inside of a "test" directory.
         "**/tests/**", // Files inside of a "tests" directory.
         "**/*.test.{js,cjs,mjs,jsx,ts,cts,mts,tsx}", // Test files
-        "**/*.config.{js,cjs,mjs,ts,cts,mts}", // Config files like "eslint.config.mjs"
-        "**/*.config.*.{js,cjs,mjs,ts,cts,mts}", // Config files like "eslint.config.json.mjs"
+        ...CONFIG_FILES,
       ],
       optionalDependencies: false,
     },
@@ -289,7 +293,7 @@ export const baseImportX = defineConfig(
 
   // Disable some TypeScript-specific rules in JavaScript files.
   {
-    files: ["**/*.js", "**/*.cjs", "**/*.mjs", "**/*.jsx"],
+    files: JAVASCRIPT_FILES,
     rules: {
       "import-x/no-commonjs": "off",
     },
@@ -298,8 +302,7 @@ export const baseImportX = defineConfig(
   // Some configuration files must export a default object as a design limitation.
   {
     files: [
-      "**/*.config.{js,mjs,ts,mts}", // Config files like "eslint.config.mjs"
-      "**/*.config.*.{js,mjs,ts,mts}", // Config files like "eslint.config.json.mjs"
+      ...CONFIG_FILES,
       "sidebars.js", // Docusaurus config file
       "sidebars.ts", // Docusaurus config file
     ],
@@ -309,10 +312,7 @@ export const baseImportX = defineConfig(
   },
 
   {
-    files: [
-      "**/eslint.config.{js,cjs,mjs,ts,cts,mts}", // Config files like "eslint.config.mjs"
-      "**/eslint.config.*.{js,cjs,mjs,ts,cts,mts}", // Config files like "eslint.config.json.mjs"
-    ],
+    files: ESLINT_CONFIG_FILES,
     rules: {
       // TypeScript projects that use "complete-lint" have a false positive when importing
       // "defineConfig" from "eslint/config", because "eslint" is a transitive dependency in
@@ -321,10 +321,7 @@ export const baseImportX = defineConfig(
       "import-x/no-extraneous-dependencies": [
         "error",
         {
-          devDependencies: [
-            "**/eslint.config.{js,cjs,mjs,ts,cts,mts}", // Config files like "eslint.config.mjs"
-            "**/eslint.config.*.{js,cjs,mjs,ts,cts,mts}", // Config files like "eslint.config.json.mjs"
-          ],
+          devDependencies: ESLINT_CONFIG_FILES,
           optionalDependencies: false,
           whitelist: ["eslint", "eslint-config-complete"],
         },

@@ -1,5 +1,6 @@
 import esLintPluginJSDoc from "eslint-plugin-jsdoc";
 import { defineConfig } from "eslint/config";
+import { JAVASCRIPT_FILES } from "../globs.js";
 
 /**
  * This ESLint config only contains rules from `eslint-plugin-jsdoc`:
@@ -283,7 +284,7 @@ export const baseJSDoc = defineConfig(
 
   // Disable some TypeScript-specific rules in JavaScript files.
   {
-    files: ["**/*.js", "**/*.cjs", "**/*.mjs", "**/*.jsx"],
+    files: JAVASCRIPT_FILES,
     rules: {
       "jsdoc/no-types": "off",
       "jsdoc/require-param-description": "off",

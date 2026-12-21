@@ -1,5 +1,11 @@
 import { defineConfig } from "eslint/config";
 import tseslint from "typescript-eslint";
+import {
+  ESLINT_CONFIG_FILES,
+  JAVASCRIPT_FILES,
+  ROOT_CONFIG_FILES,
+  TYPESCRIPT_FILES,
+} from "../globs.js";
 
 /**
  * This ESLint config only contains rules from `@typescript-eslint/eslint-plugin`:
@@ -22,8 +28,7 @@ export const baseTypeScriptESLint = defineConfig(
           // We whitelist some specific configuration files that downstream users may have in their
           // projects. These files should be linted but should not be included in compiled output.
           allowDefaultProject: [
-            "*.config.{js,cjs,mjs,ts,cts,mts}", // Config files like "eslint.config.mjs"
-            "*.config.*.{js,cjs,mjs,ts,cts,mts}", // Config files like "eslint.config.json.mjs"
+            ...ROOT_CONFIG_FILES,
             "Gruntfile.js",
             "Gruntfile.cjs",
             "Gruntfile.mjs",
@@ -500,11 +505,11 @@ export const baseTypeScriptESLint = defineConfig(
   },
 
   // Enable linting on TypeScript file extensions.
-  { files: ["**/*.ts", "**/*.tsx", "**/*.mts", "**/*.cts"] },
+  { files: TYPESCRIPT_FILES },
 
   // Disable some TypeScript-specific rules in JavaScript files.
   {
-    files: ["**/*.js", "**/*.cjs", "**/*.mjs", "**/*.jsx"],
+    files: JAVASCRIPT_FILES,
     rules: {
       "@typescript-eslint/consistent-type-imports": "off",
       "@typescript-eslint/explicit-module-boundary-types": "off",
@@ -523,8 +528,7 @@ export const baseTypeScriptESLint = defineConfig(
     files: [
       // ESLint configs in monorepos often intentionally import from the "src" subdirectory (because
       // the config files are JavaScript so they cannot use tsconfig-paths).
-      "**/eslint.config.{js,cjs,mjs,ts,cts,mts}", // Config files like "eslint.config.mjs"
-      "**/eslint.config.*.{js,cjs,mjs,ts,cts,mts}", // Config files like "eslint.config.json.mjs"
+      ...ESLINT_CONFIG_FILES,
 
       // We want to be allowed to import from the "src" directory in script files that are located
       // in a separate "scripts" directory.
