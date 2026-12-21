@@ -30,14 +30,9 @@ import tseslint from "typescript-eslint";
 const PACKAGE_ROOT = path.resolve(import.meta.dirname, "..");
 const PACKAGE_NAME = path.basename(PACKAGE_ROOT);
 const BASE_CONFIGS_PATH = path.join(PACKAGE_ROOT, "src", "base");
-const README_PATH = path.join(PACKAGE_ROOT, "website-root.md");
+export const README_PATH = path.join(PACKAGE_ROOT, "website-root.md");
 
 // -------------------------------------------------------------------------------------------------
-
-/** https://github.com/eslint/eslint/blob/main/packages/js/src/configs/eslint-recommended.js */
-const ESLINT_RECOMMENDED_RULES_SET: ReadonlySet<string> = new Set(
-  Object.keys(esLintJS.configs.recommended.rules),
-);
 
 /**
  * We only need the rule sets for the 6 main configs.
@@ -59,11 +54,6 @@ const TYPESCRIPT_ESLINT_RULES_SET = {
     "stylistic-type-checked",
   ),
 } as const;
-
-/** https://github.com/prettier/eslint-config-prettier/blob/main/index.js */
-const ESLINT_CONFIG_PRETTIER_RULES_SET: ReadonlySet<string> = new Set(
-  Object.keys(esLintConfigPrettier.rules),
-);
 
 function getTypeScriptESLintConfigRuleSet(
   configName: string,
@@ -95,112 +85,135 @@ function getTypeScriptESLintConfigRuleSet(
   return ruleSet;
 }
 
-const IMPORT_RECOMMENDED_RULES_SET: ReadonlySet<string> = new Set(
-  Object.keys(esLintPluginImportX.configs.recommended.rules),
-);
+function getRuleNameSet(
+  rules: object | undefined,
+  configName: string,
+): ReadonlySet<string> {
+  assertDefined(
+    rules,
+    `Failed to parse the rules of the config: ${configName}`,
+  );
+  return new Set(Object.keys(rules));
+}
 
-assertDefined(
-  esLintPluginJSDoc.configs["flat/recommended"].rules,
-  'Failed to parse the "flat/recommended" config from: eslint-plugin-jsdoc',
-);
-const JSDOC_RECOMMENDED_RULES_SET: ReadonlySet<string> = new Set(
-  Object.keys(esLintPluginJSDoc.configs["flat/recommended"].rules),
-);
+interface ParentConfig {
+  readonly name: string;
+  readonly link: string;
+  readonly rules: ReadonlySet<string>;
 
-assertDefined(
-  esLintPluginN.configs.recommended.rules,
-  'Failed to parse the "recommended" config from: eslint-plugin-n',
-);
-const N_RECOMMENDED_RULES_SET: ReadonlySet<string> = new Set(
-  Object.keys(esLintPluginN.configs.recommended.rules),
-);
+  /** The config is not listed for rules that are already in one of these more basic configs. */
+  readonly excludedBy?: ReadonlyArray<ReadonlySet<string>>;
+}
 
-assertDefined(
-  esLintPluginPerfectionist.configs["recommended-alphabetical"].rules,
-  'Failed to parse the "recommended-alphabetical" config from: eslint-plugin-perfectionist',
-);
-const PERFECTIONIST_RECOMMENDED_RULES_SET: ReadonlySet<string> = new Set(
-  Object.keys(
-    esLintPluginPerfectionist.configs["recommended-alphabetical"].rules,
-  ),
-);
-
-const REGEXP_RECOMMENDED_RULES_SET: ReadonlySet<string> = new Set(
-  Object.keys(esLintPluginRegexp.configs.recommended.rules),
-);
-
-assertDefined(
-  esLintPluginUnicorn.configs.recommended.rules,
-  'Failed to parse the "recommended" config from: eslint-plugin-unicorn',
-);
-const UNICORN_RECOMMENDED_RULES_SET: ReadonlySet<string> = new Set(
-  Object.keys(esLintPluginUnicorn.configs.recommended.rules),
-);
-
-const COMPLETE_RECOMMENDED_RULES =
-  esLintPluginComplete.configs.recommended[0]?.rules;
-assertDefined(
-  COMPLETE_RECOMMENDED_RULES,
-  'Failed to parse the "recommended" config from: eslint-plugin-complete',
-);
-const COMPLETE_RECOMMENDED_RULES_SET: ReadonlySet<string> = new Set(
-  Object.keys(COMPLETE_RECOMMENDED_RULES),
-);
-
-// -------------------------------------------------------------------------------------------------
-
-type ParentConfig =
-  | "eslint/recommended"
-  | "@typescript-eslint/eslint-recommended"
-  | "@typescript-eslint/recommended-type-checked"
-  | "@typescript-eslint/recommended"
-  | "@typescript-eslint/strict-type-checked"
-  | "@typescript-eslint/strict"
-  | "@typescript-eslint/stylistic"
-  | "@typescript-eslint/stylistic-type-checked"
-  | "import-x/recommended"
-  | "jsdoc/recommended"
-  | "n/recommended"
-  | "perfectionist/recommended-alphabetical"
-  | "regexp/recommended"
-  | "unicorn/recommended"
-  | "complete/recommended"
-  | "eslint-config-prettier";
-
-const PARENT_CONFIG_LINKS = {
-  "eslint/recommended":
-    "https://github.com/eslint/eslint/blob/main/packages/js/src/configs/eslint-recommended.js",
-  "@typescript-eslint/eslint-recommended":
-    "https://github.com/typescript-eslint/typescript-eslint/blob/main/packages/eslint-plugin/src/configs/eslint-recommended.ts",
-  "@typescript-eslint/recommended-type-checked":
-    "https://github.com/typescript-eslint/typescript-eslint/blob/main/packages/eslint-plugin/src/configs/recommended-type-checked.ts",
-  "@typescript-eslint/recommended":
-    "https://github.com/typescript-eslint/typescript-eslint/blob/main/packages/eslint-plugin/src/configs/recommended.ts",
-  "@typescript-eslint/strict-type-checked":
-    "https://github.com/typescript-eslint/typescript-eslint/blob/main/packages/eslint-plugin/src/configs/strict-type-checked.ts",
-  "@typescript-eslint/strict":
-    "https://github.com/typescript-eslint/typescript-eslint/blob/main/packages/eslint-plugin/src/configs/strict.ts",
-  "@typescript-eslint/stylistic":
-    "https://github.com/typescript-eslint/typescript-eslint/blob/main/packages/eslint-plugin/src/configs/stylistic.ts",
-  "@typescript-eslint/stylistic-type-checked":
-    "https://github.com/typescript-eslint/typescript-eslint/blob/main/packages/eslint-plugin/src/configs/stylistic-type-checked.ts",
-  "import-x/recommended":
-    "https://github.com/un-ts/eslint-plugin-import-x/blob/master/src/config/recommended.ts",
-  "jsdoc/recommended":
-    "https://github.com/gajus/eslint-plugin-jsdoc/blob/main/src/index.js",
-  "n/recommended":
-    "https://github.com/eslint-community/eslint-plugin-n/blob/master/lib/configs/_commons.js",
-  "perfectionist/recommended-alphabetical":
-    "https://github.com/azat-io/eslint-plugin-perfectionist/blob/main/index.ts",
-  "regexp/recommended":
-    "https://github.com/ota-meshi/eslint-plugin-regexp/blob/master/lib/configs/recommended.ts",
-  "unicorn/recommended":
-    "https://github.com/sindresorhus/eslint-plugin-unicorn/blob/main/configs/recommended.js",
-  "complete/recommended":
-    "https://github.com/complete-ts/complete/blob/main/packages/eslint-plugin-complete/src/configs/recommended.ts",
-  "eslint-config-prettier":
-    "https://github.com/prettier/eslint-config-prettier/blob/main/index.js",
-} as const satisfies Record<ParentConfig, string>;
+/** The parent configs, in the order that they are listed in the rules table. */
+const PARENT_CONFIGS = [
+  {
+    name: "eslint/recommended",
+    link: "https://github.com/eslint/eslint/blob/main/packages/js/src/configs/eslint-recommended.js",
+    rules: getRuleNameSet(
+      esLintJS.configs.recommended.rules,
+      "eslint/recommended",
+    ),
+  },
+  {
+    name: "@typescript-eslint/recommended-type-checked",
+    link: "https://github.com/typescript-eslint/typescript-eslint/blob/main/packages/eslint-plugin/src/configs/recommended-type-checked.ts",
+    rules: TYPESCRIPT_ESLINT_RULES_SET["recommended-type-checked"],
+    excludedBy: [TYPESCRIPT_ESLINT_RULES_SET.recommended],
+  },
+  {
+    name: "@typescript-eslint/recommended",
+    link: "https://github.com/typescript-eslint/typescript-eslint/blob/main/packages/eslint-plugin/src/configs/recommended.ts",
+    rules: TYPESCRIPT_ESLINT_RULES_SET.recommended,
+  },
+  {
+    name: "@typescript-eslint/strict-type-checked",
+    link: "https://github.com/typescript-eslint/typescript-eslint/blob/main/packages/eslint-plugin/src/configs/strict-type-checked.ts",
+    rules: TYPESCRIPT_ESLINT_RULES_SET["strict-type-checked"],
+    excludedBy: [
+      TYPESCRIPT_ESLINT_RULES_SET.strict,
+      TYPESCRIPT_ESLINT_RULES_SET["recommended-type-checked"],
+    ],
+  },
+  {
+    name: "@typescript-eslint/strict",
+    link: "https://github.com/typescript-eslint/typescript-eslint/blob/main/packages/eslint-plugin/src/configs/strict.ts",
+    rules: TYPESCRIPT_ESLINT_RULES_SET.strict,
+    excludedBy: [TYPESCRIPT_ESLINT_RULES_SET.recommended],
+  },
+  {
+    name: "@typescript-eslint/stylistic-type-checked",
+    link: "https://github.com/typescript-eslint/typescript-eslint/blob/main/packages/eslint-plugin/src/configs/stylistic-type-checked.ts",
+    rules: TYPESCRIPT_ESLINT_RULES_SET["stylistic-type-checked"],
+    excludedBy: [TYPESCRIPT_ESLINT_RULES_SET.stylistic],
+  },
+  {
+    name: "@typescript-eslint/stylistic",
+    link: "https://github.com/typescript-eslint/typescript-eslint/blob/main/packages/eslint-plugin/src/configs/stylistic.ts",
+    rules: TYPESCRIPT_ESLINT_RULES_SET.stylistic,
+  },
+  {
+    name: "import-x/recommended",
+    link: "https://github.com/un-ts/eslint-plugin-import-x/blob/master/src/config/recommended.ts",
+    rules: getRuleNameSet(
+      esLintPluginImportX.configs.recommended.rules,
+      "import-x/recommended",
+    ),
+  },
+  {
+    name: "jsdoc/recommended",
+    link: "https://github.com/gajus/eslint-plugin-jsdoc/blob/main/src/index.js",
+    rules: getRuleNameSet(
+      esLintPluginJSDoc.configs["flat/recommended"].rules,
+      "jsdoc/recommended",
+    ),
+  },
+  {
+    name: "n/recommended",
+    link: "https://github.com/eslint-community/eslint-plugin-n/blob/master/lib/configs/_commons.js",
+    rules: getRuleNameSet(
+      esLintPluginN.configs.recommended.rules,
+      "n/recommended",
+    ),
+  },
+  {
+    name: "perfectionist/recommended-alphabetical",
+    link: "https://github.com/azat-io/eslint-plugin-perfectionist/blob/main/index.ts",
+    rules: getRuleNameSet(
+      esLintPluginPerfectionist.configs["recommended-alphabetical"].rules,
+      "perfectionist/recommended-alphabetical",
+    ),
+  },
+  {
+    name: "regexp/recommended",
+    link: "https://github.com/ota-meshi/eslint-plugin-regexp/blob/master/lib/configs/recommended.ts",
+    rules: getRuleNameSet(
+      esLintPluginRegexp.configs.recommended.rules,
+      "regexp/recommended",
+    ),
+  },
+  {
+    name: "unicorn/recommended",
+    link: "https://github.com/sindresorhus/eslint-plugin-unicorn/blob/main/configs/recommended.js",
+    rules: getRuleNameSet(
+      esLintPluginUnicorn.configs.recommended.rules,
+      "unicorn/recommended",
+    ),
+  },
+  {
+    name: "complete/recommended",
+    link: "https://github.com/complete-ts/complete/blob/main/packages/eslint-plugin-complete/src/configs/recommended.ts",
+    rules: getRuleNameSet(
+      esLintPluginComplete.configs.recommended[0]?.rules,
+      "complete/recommended",
+    ),
+  },
+  {
+    name: "eslint-config-prettier",
+    link: "https://github.com/prettier/eslint-config-prettier/blob/main/index.js",
+    rules: getRuleNameSet(esLintConfigPrettier.rules, "eslint-config-prettier"),
+  },
+] as const satisfies readonly ParentConfig[];
 
 // -------------------------------------------------------------------------------------------------
 
@@ -601,103 +614,22 @@ function getRuleSeverity(
 }
 
 function getParentConfigsLinks(ruleName: string): string {
-  const parentConfigs = getParentConfigs(ruleName);
+  const parentConfigs = PARENT_CONFIGS.filter(
+    (parentConfig: ParentConfig) =>
+      parentConfig.rules.has(ruleName)
+      && parentConfig.excludedBy?.some((ruleSet) => ruleSet.has(ruleName))
+        !== true,
+  );
 
   if (parentConfigs.length === 0) {
     return "";
   }
 
   const parentConfigLinks = parentConfigs.map(
-    (parentConfig) =>
-      `[\`${parentConfig}\`](${PARENT_CONFIG_LINKS[parentConfig]})`,
+    ({ name, link }) => `[\`${name}\`](${link})`,
   );
 
   return `<ul><li>${parentConfigLinks.join("</li><li>")}</li></ul>`;
-}
-
-function getParentConfigs(ruleName: string): readonly ParentConfig[] {
-  const parentConfigs: ParentConfig[] = [];
-
-  if (ESLINT_RECOMMENDED_RULES_SET.has(ruleName)) {
-    parentConfigs.push("eslint/recommended");
-  }
-
-  // -----------------------------------------------------------------------------------------------
-
-  if (
-    TYPESCRIPT_ESLINT_RULES_SET["recommended-type-checked"].has(ruleName)
-    && !TYPESCRIPT_ESLINT_RULES_SET.recommended.has(ruleName)
-  ) {
-    parentConfigs.push("@typescript-eslint/recommended-type-checked");
-  }
-
-  if (TYPESCRIPT_ESLINT_RULES_SET.recommended.has(ruleName)) {
-    parentConfigs.push("@typescript-eslint/recommended");
-  }
-
-  if (
-    TYPESCRIPT_ESLINT_RULES_SET["strict-type-checked"].has(ruleName)
-    && !TYPESCRIPT_ESLINT_RULES_SET.strict.has(ruleName)
-    && !TYPESCRIPT_ESLINT_RULES_SET["recommended-type-checked"].has(ruleName)
-  ) {
-    parentConfigs.push("@typescript-eslint/strict-type-checked");
-  }
-
-  if (
-    TYPESCRIPT_ESLINT_RULES_SET.strict.has(ruleName)
-    && !TYPESCRIPT_ESLINT_RULES_SET.recommended.has(ruleName)
-  ) {
-    parentConfigs.push("@typescript-eslint/strict");
-  }
-
-  if (
-    TYPESCRIPT_ESLINT_RULES_SET["stylistic-type-checked"].has(ruleName)
-    && !TYPESCRIPT_ESLINT_RULES_SET.stylistic.has(ruleName)
-  ) {
-    parentConfigs.push("@typescript-eslint/stylistic-type-checked");
-  }
-
-  if (TYPESCRIPT_ESLINT_RULES_SET.stylistic.has(ruleName)) {
-    parentConfigs.push("@typescript-eslint/stylistic");
-  }
-
-  // -----------------------------------------------------------------------------------------------
-
-  if (IMPORT_RECOMMENDED_RULES_SET.has(ruleName)) {
-    parentConfigs.push("import-x/recommended");
-  }
-
-  if (JSDOC_RECOMMENDED_RULES_SET.has(ruleName)) {
-    parentConfigs.push("jsdoc/recommended");
-  }
-
-  if (N_RECOMMENDED_RULES_SET.has(ruleName)) {
-    parentConfigs.push("n/recommended");
-  }
-
-  if (PERFECTIONIST_RECOMMENDED_RULES_SET.has(ruleName)) {
-    parentConfigs.push("perfectionist/recommended-alphabetical");
-  }
-
-  if (REGEXP_RECOMMENDED_RULES_SET.has(ruleName)) {
-    parentConfigs.push("regexp/recommended");
-  }
-
-  if (UNICORN_RECOMMENDED_RULES_SET.has(ruleName)) {
-    parentConfigs.push("unicorn/recommended");
-  }
-
-  if (COMPLETE_RECOMMENDED_RULES_SET.has(ruleName)) {
-    parentConfigs.push("complete/recommended");
-  }
-
-  // -----------------------------------------------------------------------------------------------
-
-  if (ESLINT_CONFIG_PRETTIER_RULES_SET.has(ruleName)) {
-    parentConfigs.push("eslint-config-prettier");
-  }
-
-  return parentConfigs;
 }
 
 function getRuleComments(
