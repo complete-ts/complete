@@ -3,7 +3,7 @@ import { $, copyFileOrDirectory, deleteFileOrDirectory } from "complete-node";
 import os from "node:os";
 import path from "node:path";
 import { describe, test } from "node:test";
-import { createProject } from "./createProject.js";
+import { createProject } from "../../../src/commands/init/createProject.js";
 
 const TMP_DIR = os.tmpdir();
 const PACKAGES_DIR = path.resolve(import.meta.dirname, "..", "..", "..", "..");

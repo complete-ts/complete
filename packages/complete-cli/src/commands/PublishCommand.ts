@@ -1,20 +1,18 @@
 import { Command, Option } from "clipanion";
 import { isSemanticVersion } from "complete-common";
+import type { PackageManager } from "complete-node";
 import {
   $,
   fatalError,
   getPackageJSONFieldsMandatory,
   getPackageManagerForProject,
-  getPackageManagerInstallCommand,
+  getPackageManagerInstallArgs,
+  getPackageManagerPublishCommand,
   isFile,
   isGitDirectoryClean,
   isGitRepository,
-  PackageManager,
-  readFile,
   updatePackageJSONDependencies,
-  writeFile,
 } from "complete-node";
-import path from "node:path";
 import { CWD, DEFAULT_PACKAGE_MANAGER } from "../constants.js";
 
 export class PublishCommand extends Command {
@@ -92,14 +90,10 @@ async function validate(packageManager: PackageManager) {
   }
 
   // Fail fast if we are not currently logged in. (There is no analogous bun command.)
-  const command = getPublishCommand(packageManager);
+  const command = getPackageManagerPublishCommand(packageManager);
   if (command === "npm") {
     await $`${command} whoami`;
   }
-}
-
-function getPublishCommand(packageManager: PackageManager) {
-  return packageManager === PackageManager.bun ? "bun" : "npm";
 }
 
 /**
@@ -117,7 +111,6 @@ async function prePublish(
   await $`git push`;
   await updateDependencies(skipUpdate, dryRun, packageManager);
   await incrementVersion(versionBumpType);
-  await unsetDevelopmentConstants();
 
   await tryRunPackageScript("build", packageManager);
   if (!skipLint) {
@@ -143,9 +136,8 @@ async function updateDependencies(
     return;
   }
 
-  const command = getPackageManagerInstallCommand(packageManager);
-  const commandParts = command.split(" ");
-  await $`${commandParts}`;
+  const installArgs = getPackageManagerInstallArgs(packageManager);
+  await $`${installArgs}`;
   if (!dryRun) {
     await gitCommitAllAndPush("chore: update dependencies");
   }
@@ -169,20 +161,6 @@ async function incrementVersion(versionBumpType: string) {
   // managers. The "--no-git-tag-version" flag will prevent npm from both making a commit and adding
   // a tag. (`bun version` is not implemented.)
   await $`npm version ${versionBumpType} --no-git-tag-version`;
-}
-
-async function unsetDevelopmentConstants() {
-  const constantsTSPath = path.join(CWD, "src", "constants.ts");
-  const constantsTSExists = await isFile(constantsTSPath);
-  if (!constantsTSExists) {
-    return;
-  }
-
-  const constantsTS = await readFile(constantsTSPath);
-  const newConstantsTS = constantsTS
-    .replace("const IS_DEV = true", "const IS_DEV = false")
-    .replace("const DEBUG = true", "const DEBUG = false");
-  await writeFile(constantsTSPath, newConstantsTS);
 }
 
 async function tryRunPackageScript(
@@ -215,7 +193,7 @@ async function publish(dryRun: boolean, packageManager: PackageManager) {
     const commitMessage = `chore: release ${version}`;
     await gitCommitAllAndPush(commitMessage);
 
-    const command = getPublishCommand(packageManager);
+    const command = getPackageManagerPublishCommand(packageManager);
 
     // - The "--access=public" flag is only technically needed for the first publish (unless the
     //   package is a scoped package), but it is saved here for posterity.

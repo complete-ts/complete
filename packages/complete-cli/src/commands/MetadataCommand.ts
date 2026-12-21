@@ -1,6 +1,6 @@
 import { Command, Option } from "clipanion";
 import { assertObject, isObject } from "complete-common";
-import { getFilePath, isFile, readFile, writeFile } from "complete-node";
+import { getFilePath, getJSONC, isFile, writeFile } from "complete-node";
 import path from "node:path";
 import {
   createDependencyLock,
@@ -29,10 +29,7 @@ export class MetadataCommand extends Command {
 
     let packageMetadata: Record<string, unknown>;
     if (packageMetadataExists) {
-      const packageMetadataContents = await readFile(packageMetadataPath);
-      const packageMetadataUnknown: unknown = JSON.parse(
-        packageMetadataContents,
-      );
+      const packageMetadataUnknown = await getJSONC(packageMetadataPath);
       assertObject(
         packageMetadataUnknown,
         `Failed to parse the metadata file at: ${packageMetadataPath}`,

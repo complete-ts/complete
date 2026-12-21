@@ -1,6 +1,6 @@
 import { strictEqual } from "node:assert/strict";
 import { describe, test } from "node:test";
-import { getTruncatedText } from "./getTruncatedText.js";
+import { getTruncatedText } from "../../../src/commands/check/getTruncatedText.js";
 
 describe("getTruncatedText", () => {
   test("no markers", () => {

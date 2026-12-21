@@ -1,10 +1,14 @@
 import { Command, Option } from "clipanion";
 import path from "node:path";
 import { getGitHubUsername, promptGitHubRepoOrGitRemoteURL } from "../git.js";
-import { promptEnd, promptStart } from "../prompt.js";
+import {
+  getInputString,
+  promptEnd,
+  promptLog,
+  promptStart,
+} from "../prompt.js";
 import { checkIfProjectPathExists } from "./init/checkIfProjectPathExists.js";
 import { createProject } from "./init/createProject.js";
-import { getAuthorName } from "./init/getAuthorName.js";
 import { getProjectPath } from "./init/getProjectPath.js";
 import { vsCodeInit } from "./init/vsCodeInit.js";
 
@@ -64,7 +68,7 @@ export class InitCommand extends Command {
 
     const projectName = path.basename(projectPath);
     const gitHubUsername = await getGitHubUsername();
-    const authorName = await getAuthorName(gitHubUsername);
+    const authorName = gitHubUsername ?? (await getNewAuthorName());
     const gitRemoteURL = await promptGitHubRepoOrGitRemoteURL(
       projectName,
       gitHubUsername,
@@ -86,4 +90,11 @@ export class InitCommand extends Command {
 
     promptEnd("Initialization completed.");
   }
+}
+
+async function getNewAuthorName(): Promise<string> {
+  promptLog(
+    "The author name was not found from the GitHub CLI configuration file.",
+  );
+  return await getInputString("Enter the author of the project:");
 }

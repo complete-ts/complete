@@ -4,7 +4,6 @@ import {
   assertObject,
   filterMapAsync,
   mapAsync,
-  repeat,
 } from "complete-common";
 import {
   $q,
@@ -12,8 +11,7 @@ import {
   formatWithPrettier,
   getFileNamesInDirectory,
   getJSONC,
-  getPackageJSON,
-  getPackageManagerInstallCommand,
+  getPackageManagerInstallArgs,
   isFile,
   makeDirectory,
   PackageManager,
@@ -53,6 +51,7 @@ export async function createProject(
   await copyStaticFiles(projectPath);
   await copyDynamicFiles(projectName, authorName, projectPath);
   await createBunConfig(projectPath);
+  await createPackageMetadataJSON(projectPath);
 
   // There are no package manager lock files yet, so we have to pass "false" to this function.
   const updated = await updatePackageJSONDependencies(projectPath, false, true);
@@ -60,12 +59,6 @@ export async function createProject(
     promptError(
       'Failed to update the dependencies in the "package.json" file.',
     );
-  }
-
-  // There may be one or more dependencies that should not be updated to the latest version.
-  if (LOCKED_DEPENDENCIES.length > 0) {
-    await revertVersionsInPackageJSON(projectPath);
-    await createPackageMetadataJSON(projectPath);
   }
 
   await installNodeModules(projectPath, skipInstall);
@@ -136,11 +129,7 @@ async function copyDynamicFiles(
     const template = await readFile(templatePath);
 
     // Prepend a header with the project name.
-    let separatorLine = "# ";
-    repeat(projectName.length, () => {
-      separatorLine += "-";
-    });
-    separatorLine += "\n";
+    const separatorLine = `# ${"-".repeat(projectName.length)}\n`;
     const gitIgnoreHeader = `${separatorLine}# ${projectName}\n${separatorLine}\n`;
     const nodeGitIgnorePath = path.join(
       TEMPLATES_DYNAMIC_DIR,
@@ -151,7 +140,6 @@ async function copyDynamicFiles(
     // eslint-disable-next-line prefer-template
     const gitignore = gitIgnoreHeader + template + "\n" + nodeGitIgnore;
 
-    // We need to replace the underscore with a period.
     const destinationPath = path.join(projectPath, ".gitignore");
     await writeFile(destinationPath, gitignore);
   }
@@ -161,12 +149,25 @@ async function copyDynamicFiles(
     const templatePath = path.join(TEMPLATES_DYNAMIC_DIR, "package.json");
     const template = await readFile(templatePath);
 
-    const packageJSON = template
+    const packageJSONText = template
       .replaceAll("project-name", projectName)
       .replaceAll("author-name", authorName);
+    const packageJSON: unknown = JSON.parse(packageJSONText);
+    assertObject(packageJSON, 'The "package.json" template was not an object.');
+    const { devDependencies } = packageJSON;
+    assertObject(
+      devDependencies,
+      'The "devDependencies" in the "package.json" template was not an object.',
+    );
+    for (const { name, version } of LOCKED_DEPENDENCIES) {
+      devDependencies[name] = version;
+    }
 
     const destinationPath = path.join(projectPath, "package.json");
-    await writeFile(destinationPath, packageJSON);
+    await writeFile(
+      destinationPath,
+      `${JSON.stringify(packageJSON, undefined, 2)}\n`,
+    );
   }
 
   // `README.md`
@@ -188,27 +189,11 @@ async function createBunConfig(projectPath: string) {
   await writeFile(bunfigPath, bunfig);
 }
 
-async function revertVersionsInPackageJSON(projectPath: string) {
-  const packageJSONPath = path.join(projectPath, "package.json");
-  const packageJSON = await getPackageJSON(packageJSONPath);
-  const { devDependencies } = packageJSON;
-  assertObject(
-    devDependencies,
-    'The "devDependencies" in the "package.json" file was not an object.',
-  );
-  for (const { name, version } of LOCKED_DEPENDENCIES) {
-    devDependencies[name] = version;
-  }
-  const packageJSONText = JSON.stringify(packageJSON);
-  const formattedPackageJSONText = await formatWithPrettier(
-    packageJSONText,
-    "json",
-    projectPath,
-  );
-  await writeFile(packageJSONPath, formattedPackageJSONText);
-}
-
 async function createPackageMetadataJSON(projectPath: string) {
+  if (LOCKED_DEPENDENCIES.length === 0) {
+    return;
+  }
+
   const devDependencies = Object.fromEntries(
     LOCKED_DEPENDENCIES.map(({ name, reason }) => [
       name,
@@ -234,15 +219,14 @@ async function installNodeModules(projectPath: string, skipInstall: boolean) {
     return;
   }
 
-  const command = getPackageManagerInstallCommand(PackageManager.bun);
+  const installArgs = getPackageManagerInstallArgs(PackageManager.bun);
   const s = promptSpinnerStart(
-    `Installing the project dependencies with "${command}". (This can take a long time.)`,
+    `Installing the project dependencies with "${installArgs.join(" ")}". (This can take a long time.)`,
   );
 
   try {
     const $$q = $q({ cwd: projectPath });
-    const commandParts = command.split(" ");
-    await $$q`${commandParts}`;
+    await $$q`${installArgs}`;
     s.stop("Installed.");
   } catch {
     s.stop("Failed to install.");
