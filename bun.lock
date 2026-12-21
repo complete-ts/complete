@@ -80,7 +80,7 @@
     },
     "packages/complete-node": {
       "name": "complete-node",
-      "version": "19.0.0",
+      "version": "20.0.0",
       "dependencies": {
         "bumpp": "catalog:",
         "chalk": "catalog:",
