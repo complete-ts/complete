@@ -15,7 +15,9 @@
 - Always stay on the latest version of every dependency. When an update breaks
   something, fix the code or the config so that it works with the new version.
   Never pin or lock a dependency to an older version (for example, with
-  `package-metadata.json`) to make the failure go away.
+  `package-metadata.json`) unless there is a good reason, such as an upstream
+  package that does not support the new version yet. Record that reason in the
+  `lock-reason` field. Never pin a dependency just to make a failure go away.
 - Once your changes pass all checks, commit and push them automatically, without
   asking first.
 - After pushing a commit, post a link to that commit on GitHub.
