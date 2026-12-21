@@ -12,7 +12,7 @@ import {
  * Helper function to:
  *
  * - delete the "node_modules" directory
- * - delete any package manager lock files that exist
+ * - delete the lock file of the detected package manager
  * - reinstall the dependencies using the detected package manager (defaulting to npm if there was
  *   no detected package manager)
  *
@@ -22,7 +22,8 @@ import {
  * @param packageRoot The path to the directory that contains the "package.json" file and the
  *                    "node_modules" directory. If undefined is passed, the current working
  *                    directory will be used.
- * @throws If the "package.json" file cannot be found.
+ * @throws If the "package.json" file cannot be found or if there is more than one package manager
+ *         lock file.
  */
 export async function nukeDependencies(packageRoot?: string): Promise<void> {
   packageRoot ??= process.cwd(); // eslint-disable-line no-param-reassign
