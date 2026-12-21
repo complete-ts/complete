@@ -1,7 +1,3 @@
-// We intentionally do not use the `isArray` helper function to avoid circular imports. (The
-// improved return type is not needed for these assertion functions.)
-/* eslint-disable complete/prefer-is-array */
-
 /**
  * Helper functions that have to do with asserting.
  *
@@ -11,7 +7,14 @@
 import type { TranspiledEnum } from "../types/TranspiledEnum.js";
 import type { Tuple } from "../types/Tuple.js";
 import { isEnumValue } from "./enums.js";
-import { isObject } from "./types.js";
+import {
+  isArray,
+  isArrayBoolean,
+  isArrayNumber,
+  isArrayObject,
+  isArrayString,
+  isObject,
+} from "./types.js";
 
 /** Helper function to throw an error if the provided value is not an array. */
 export function assertArray<T>(
@@ -22,7 +25,7 @@ export function assertArray<T>(
       ]
     : [string]
 ): asserts value is T & unknown[] {
-  if (!Array.isArray(value)) {
+  if (!isArray(value)) {
     throw new TypeError(msg);
   }
 }
@@ -39,10 +42,7 @@ export function assertArrayBoolean<T>(
       ]
     : [string]
 ): asserts value is T & boolean[] {
-  if (
-    !Array.isArray(value)
-    || (value as unknown[]).some((element) => typeof element !== "boolean")
-  ) {
+  if (!isArrayBoolean(value)) {
     throw new TypeError(msg);
   }
 }
@@ -81,7 +81,7 @@ export function assertArrayNonEmpty<T>(
     : [string]
 ): asserts value is T
   & (T extends ReadonlyArray<infer E> ? [E, ...E[]] : [unknown, ...unknown[]]) {
-  if (!Array.isArray(value) || value.length === 0) {
+  if (!isArray(value) || value.length === 0) {
     throw new TypeError(msg);
   }
 }
@@ -98,10 +98,7 @@ export function assertArrayNumber<T>(
       ]
     : [string]
 ): asserts value is T & number[] {
-  if (
-    !Array.isArray(value)
-    || (value as unknown[]).some((element) => typeof element !== "number")
-  ) {
+  if (!isArrayNumber(value)) {
     throw new TypeError(msg);
   }
 }
@@ -118,10 +115,7 @@ export function assertArrayObject<T>(
       ]
     : [string]
 ): asserts value is T & Array<Record<string, unknown>> {
-  if (
-    !Array.isArray(value)
-    || (value as unknown[]).some((element) => !isObject(element))
-  ) {
+  if (!isArrayObject(value)) {
     throw new TypeError(msg);
   }
 }
@@ -138,10 +132,7 @@ export function assertArrayString<T>(
       ]
     : [string]
 ): asserts value is T & string[] {
-  if (
-    !Array.isArray(value)
-    || (value as unknown[]).some((element) => typeof element !== "string")
-  ) {
+  if (!isArrayString(value)) {
     throw new TypeError(msg);
   }
 }

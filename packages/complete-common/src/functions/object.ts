@@ -143,7 +143,7 @@ export function reverseObject<K extends PropertyKey, V extends PropertyKey>(
   for (const [key, value] of Object.entries(obj)) {
     // Type assertions are required because `Object.entries` widens the key type to a string.
     const newKey = value as V;
-    if (newKey in reversed) {
+    if (Object.hasOwn(reversed, newKey)) {
       throw new Error(
         `Failed to reverse the object since it has a duplicate value: ${String(newKey)}`,
       );

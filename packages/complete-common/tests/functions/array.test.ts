@@ -5,13 +5,15 @@ import {
   filterAsync,
   filterMap,
   filterMapAsync,
+  unique,
+} from "../../src/functions/array.js";
+import {
   isArray,
   isArrayBoolean,
   isArrayNumber,
   isArrayObject,
   isArrayString,
-  unique,
-} from "../../src/functions/array.js";
+} from "../../src/functions/types.js";
 
 describe("unique", () => {
   test("should sort unique strings", () => {
@@ -88,6 +90,13 @@ describe("arrayRemoveAllInPlace", () => {
     const removed = arrayRemoveAllInPlace(array, 1, 2);
     equal(removed, true);
     deepStrictEqual(array, [3]);
+  });
+
+  test("should keep the order of the remaining elements", () => {
+    const array = ["a", "b", "c", "b", "d", "e"];
+    const removed = arrayRemoveAllInPlace(array, "b", "e");
+    equal(removed, true);
+    deepStrictEqual(array, ["a", "c", "d"]);
   });
 
   test("should return false if nothing was removed", () => {

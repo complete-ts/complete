@@ -8,7 +8,6 @@ import { ReadonlySet } from "../types/ReadonlySet.js";
 import type { WidenLiteral } from "../types/WidenLiteral.js";
 import { assertDefined } from "./assert.js";
 import { getRandomInt } from "./random.js";
-import { isObject } from "./types.js";
 
 /**
  * Helper function to copy a two-dimensional array. Note that the sub-arrays will only be shallow
@@ -80,22 +79,17 @@ export function arrayRemoveAllInPlace<T>(
   array: T[],
   ...elementsToRemove: readonly T[]
 ): boolean {
-  let removedOneOrMoreElements = false;
+  const elementsToRemoveSet = new ReadonlySet(elementsToRemove);
+  const originalLength = array.length;
+  const lastIndex = array.length - 1;
 
-  for (const element of elementsToRemove) {
-    let index: number;
-    do {
-      index = array.indexOf(element);
-      if (!(index > -1)) {
-        continue;
-      }
-
-      removedOneOrMoreElements = true;
-      array.splice(index, 1);
-    } while (index > -1);
+  for (const [reversedIndex, element] of array.toReversed().entries()) {
+    if (elementsToRemoveSet.has(element)) {
+      array.splice(lastIndex - reversedIndex, 1);
+    }
   }
 
-  return removedOneOrMoreElements;
+  return array.length < originalLength;
 }
 
 /**
@@ -297,42 +291,6 @@ export function includesAny<T>(
   ...searchElements: readonly T[]
 ): boolean {
   return searchElements.some((element) => array.includes(element));
-}
-
-/** A wrapper around `Array.isArray` that narrows to `unknown[]` instead of `any[]`. */
-export function isArray(variable: unknown): variable is unknown[] {
-  return Array.isArray(variable); // eslint-disable-line complete/prefer-is-array
-}
-
-/** Helper function to check every value of an array to see if it is a boolean. */
-export function isArrayBoolean(variable: unknown): variable is boolean[] {
-  return (
-    isArray(variable)
-    && variable.every((element) => typeof element === "boolean")
-  );
-}
-
-/** Helper function to check every value of an array to see if it is a number. */
-export function isArrayNumber(variable: unknown): variable is number[] {
-  return (
-    isArray(variable)
-    && variable.every((element) => typeof element === "number")
-  );
-}
-
-/** Helper function to check every value of an array to see if it is an object. */
-export function isArrayObject(
-  variable: unknown,
-): variable is Array<Record<string, unknown>> {
-  return isArray(variable) && variable.every((element) => isObject(element));
-}
-
-/** Helper function to check every value of an array to see if it is a string. */
-export function isArrayString(variable: unknown): variable is string[] {
-  return (
-    isArray(variable)
-    && variable.every((element) => typeof element === "string")
-  );
 }
 
 /**

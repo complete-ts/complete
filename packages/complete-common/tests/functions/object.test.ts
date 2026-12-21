@@ -92,4 +92,15 @@ describe("reverseObject", () => {
     } as const;
     throws(() => reverseObject(object));
   });
+
+  test("should allow values that are names of object prototype properties", () => {
+    const object = {
+      a: "toString",
+      b: "constructor",
+    } as const;
+    deepStrictEqual(reverseObject(object), {
+      constructor: "b",
+      toString: "a",
+    });
+  });
 });

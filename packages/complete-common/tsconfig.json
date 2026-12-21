@@ -16,6 +16,4 @@
     // Needed since this library uses regular expression unicode sets. (The default is ES5.)
     "target": "ES2024",
   },
-
-  "exclude": ["src/**/*.test.ts"],
 }
