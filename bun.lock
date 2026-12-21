@@ -35,6 +35,7 @@
         "clipanion": "catalog:",
         "complete-common": "workspace:*",
         "complete-node": "workspace:*",
+        "jsonc-parser": "catalog:",
         "source-map-support": "catalog:",
         "yaml": "catalog:",
       },
@@ -204,7 +205,7 @@
       "name": "markdownlint-rule-complete",
       "version": "2.0.0",
       "devDependencies": {
-        "@types/bun": "catalog:",
+        "@types/node": "catalog:",
         "complete-common": "workspace:*",
         "complete-node": "workspace:*",
         "markdown-it": "catalog:",

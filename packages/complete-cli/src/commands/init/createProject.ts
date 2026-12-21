@@ -8,15 +8,13 @@ import {
 import {
   $q,
   copyFileOrDirectory,
-  formatWithPrettier,
-  getFileNamesInDirectory,
+  exists,
+  getFilePathsInDirectory,
   getJSONC,
   getPackageManagerInstallArgs,
-  isFile,
   makeDirectory,
   PackageManager,
   readFile,
-  renameFileOrDirectory,
   updatePackageJSONDependencies,
   writeFile,
 } from "complete-node";
@@ -24,14 +22,14 @@ import path from "node:path";
 import {
   ACTION_YML,
   ACTION_YML_TEMPLATE_PATH,
+  TEMPLATE_FILE_RENAMES,
   TEMPLATES_DYNAMIC_DIR,
   TEMPLATES_STATIC_DIR,
 } from "../../constants.js";
 import { initGitRepository } from "../../git.js";
 import {
-  createDependencyLock,
   PACKAGE_METADATA_JSON,
-  PACKAGE_METADATA_SCHEMA_URL,
+  writePackageMetadataDependencyLocks,
 } from "../../packageMetadata.js";
 import { promptError, promptLog, promptSpinnerStart } from "../../prompt.js";
 import { LOCKED_DEPENDENCIES } from "./lockedDependencies.js";
@@ -48,6 +46,10 @@ export async function createProject(
     await makeDirectory(projectPath);
   }
 
+  const packageJSONExists = await exists(
+    path.join(projectPath, "package.json"),
+  );
+
   await copyStaticFiles(projectPath);
   await copyDynamicFiles(projectName, authorName, projectPath);
   await createBunConfig(projectPath);
@@ -55,7 +57,10 @@ export async function createProject(
 
   // There are no package manager lock files yet, so we have to pass "false" to this function.
   const updated = await updatePackageJSONDependencies(projectPath, false, true);
-  if (!updated) {
+
+  // An existing "package.json" file might already be up to date, but the template versions must
+  // always be replaced.
+  if (!updated && !packageJSONExists) {
     promptError(
       'Failed to update the dependencies in the "package.json" file.',
     );
@@ -73,36 +78,33 @@ export async function createProject(
 
 /** Copy static files, like "eslint.config.mjs", "tsconfig.json", etc. */
 async function copyStaticFiles(projectPath: string) {
-  await copyTemplateDirectoryWithoutOverwriting(
+  const templateFilePaths = await getFilePathsInDirectory(
     TEMPLATES_STATIC_DIR,
-    projectPath,
+    "files",
+    true,
   );
 
-  // Rename "_gitattributes" to ".gitattributes". (If it is kept as ".gitattributes", then it won't
-  // be committed to Git.)
-  const gitAttributesPath = path.join(projectPath, "_gitattributes");
-  const correctGitAttributesPath = path.join(projectPath, ".gitattributes");
-  await renameFileOrDirectory(gitAttributesPath, correctGitAttributesPath);
+  await mapAsync(templateFilePaths, async (templateFilePath) => {
+    const relativeTemplateFilePath = path.relative(
+      TEMPLATES_STATIC_DIR,
+      templateFilePath,
+    );
+    const templateFileName = path.basename(relativeTemplateFilePath);
+    const projectFileName =
+      TEMPLATE_FILE_RENAMES.get(templateFileName) ?? templateFileName;
+    const projectFilePath = path.join(
+      projectPath,
+      path.dirname(relativeTemplateFilePath),
+      projectFileName,
+    );
 
-  // Rename "_cspell.config.jsonc" to "cspell.config.jsonc". (If it is kept as
-  // "cspell.config.jsonc", then local spell checking will fail.)
-  const cSpellConfigPath = path.join(projectPath, "_cspell.config.jsonc");
-  const correctCSpellConfigPath = path.join(projectPath, "cspell.config.jsonc");
-  await renameFileOrDirectory(cSpellConfigPath, correctCSpellConfigPath);
-}
-
-async function copyTemplateDirectoryWithoutOverwriting(
-  templateDirPath: string,
-  projectPath: string,
-) {
-  const fileNames = await getFileNamesInDirectory(templateDirPath);
-  await mapAsync(fileNames, async (fileName) => {
-    const templateFilePath = path.join(templateDirPath, fileName);
-    const destinationFilePath = path.join(projectPath, fileName);
-    const file = await isFile(destinationFilePath);
-    if (!file) {
-      await copyFileOrDirectory(templateFilePath, destinationFilePath);
+    const projectFileExists = await exists(projectFilePath);
+    if (projectFileExists) {
+      return;
     }
+
+    await makeDirectory(path.dirname(projectFilePath));
+    await copyFileOrDirectory(templateFilePath, projectFilePath);
   });
 }
 
@@ -114,10 +116,15 @@ async function copyDynamicFiles(
 ) {
   // `.github/actions/setup/action.yml`
   {
-    const setupPath = path.join(projectPath, ".github", "actions", "setup");
-    await makeDirectory(setupPath);
-    const destinationPath = path.join(setupPath, ACTION_YML);
-    await copyFileOrDirectory(ACTION_YML_TEMPLATE_PATH, destinationPath);
+    const template = await readFile(ACTION_YML_TEMPLATE_PATH);
+    const destinationPath = path.join(
+      projectPath,
+      ".github",
+      "actions",
+      "setup",
+      ACTION_YML,
+    );
+    await writeNewFile(destinationPath, template);
   }
 
   // `.gitignore`
@@ -141,7 +148,7 @@ async function copyDynamicFiles(
     const gitignore = gitIgnoreHeader + template + "\n" + nodeGitIgnore;
 
     const destinationPath = path.join(projectPath, ".gitignore");
-    await writeFile(destinationPath, gitignore);
+    await writeNewFile(destinationPath, gitignore);
   }
 
   // `package.json`
@@ -164,7 +171,7 @@ async function copyDynamicFiles(
     }
 
     const destinationPath = path.join(projectPath, "package.json");
-    await writeFile(
+    await writeNewFile(
       destinationPath,
       `${JSON.stringify(packageJSON, undefined, 2)}\n`,
     );
@@ -179,14 +186,14 @@ async function copyDynamicFiles(
     // reason.
     const readmeMD = template.replaceAll("PROJECT-NAME", projectName);
     const destinationPath = path.join(projectPath, "README.md");
-    await writeFile(destinationPath, readmeMD);
+    await writeNewFile(destinationPath, readmeMD);
   }
 }
 
 async function createBunConfig(projectPath: string) {
   const bunfig = "[install]\nexact = true\n";
   const bunfigPath = path.join(projectPath, "bunfig.toml");
-  await writeFile(bunfigPath, bunfig);
+  await writeNewFile(bunfigPath, bunfig);
 }
 
 async function createPackageMetadataJSON(projectPath: string) {
@@ -194,24 +201,28 @@ async function createPackageMetadataJSON(projectPath: string) {
     return;
   }
 
-  const devDependencies = Object.fromEntries(
-    LOCKED_DEPENDENCIES.map(({ name, reason }) => [
-      name,
-      createDependencyLock(reason),
-    ]),
-  );
-  const packageMetadata = {
-    $schema: PACKAGE_METADATA_SCHEMA_URL,
-    devDependencies,
-  };
-  const packageMetadataText = JSON.stringify(packageMetadata);
-  const formattedPackageMetadataText = await formatWithPrettier(
-    packageMetadataText,
-    "json",
-    projectPath,
-  );
   const packageMetadataPath = path.join(projectPath, PACKAGE_METADATA_JSON);
-  await writeFile(packageMetadataPath, formattedPackageMetadataText);
+  const packageMetadataExists = await exists(packageMetadataPath);
+  if (packageMetadataExists) {
+    return;
+  }
+
+  await writePackageMetadataDependencyLocks(
+    projectPath,
+    "devDependencies",
+    LOCKED_DEPENDENCIES,
+  );
+}
+
+/** Writes the file only if nothing exists at the path, so that existing user files are kept. */
+async function writeNewFile(filePath: string, contents: string) {
+  const fileExists = await exists(filePath);
+  if (fileExists) {
+    return;
+  }
+
+  await makeDirectory(path.dirname(filePath));
+  await writeFile(filePath, contents);
 }
 
 async function installNodeModules(projectPath: string, skipInstall: boolean) {

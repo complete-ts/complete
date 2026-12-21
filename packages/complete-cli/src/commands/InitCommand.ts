@@ -1,5 +1,4 @@
 import { Command, Option } from "clipanion";
-import path from "node:path";
 import { getGitHubUsername, promptGitHubRepoOrGitRemoteURL } from "../git.js";
 import {
   getInputString,
@@ -28,12 +27,13 @@ export class InitCommand extends Command {
   });
 
   useCurrentDirectory = Option.Boolean("--use-current-directory", false, {
-    description: "Use the current directory as the root for the project.",
+    description:
+      "Use the current directory as the root for the project. (The project name defaults to the name of the directory.)",
   });
 
   customDirectory = Option.String("--custom-directory", {
     description:
-      "Initialize the project into the specified directory (instead of creating a new one based on the name or using the current working directory).",
+      'Initialize the project in the specified directory (instead of in a new subdirectory of the current working directory based on the name). The project name defaults to the name of the directory. Cannot be combined with "--use-current-directory".',
   });
 
   vsCode = Option.Boolean("--vscode", false, {
@@ -57,16 +57,16 @@ export class InitCommand extends Command {
     promptStart();
 
     // Prompt the end-user for some information (and validate it as we go).
-    const { projectPath, shouldCreateNewDir } = await getProjectPath(
-      this.name,
-      this.useCurrentDirectory,
-      this.customDirectory,
-      this.yes,
-      this.forceName,
-    );
+    const { projectName, projectPath, shouldCreateNewDir } =
+      await getProjectPath(
+        this.name,
+        this.useCurrentDirectory,
+        this.customDirectory,
+        this.yes,
+        this.forceName,
+      );
     await checkIfProjectPathExists(projectPath, this.yes);
 
-    const projectName = path.basename(projectPath);
     const gitHubUsername = await getGitHubUsername();
     const authorName = gitHubUsername ?? (await getNewAuthorName());
     const gitRemoteURL = await promptGitHubRepoOrGitRemoteURL(

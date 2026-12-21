@@ -28,22 +28,35 @@ export async function getProjectPath(
   customDirectory: string | undefined,
   yes: boolean,
   forceName: boolean,
-): Promise<{ projectPath: string; shouldCreateNewDir: boolean }> {
-  let projectName = name;
+): Promise<{
+  projectName: string;
+  projectPath: string;
+  shouldCreateNewDir: boolean;
+}> {
+  let projectName: string;
   let projectPath: string;
   let shouldCreateNewDir: boolean;
+
+  if (useCurrentDirectory && customDirectory !== undefined) {
+    promptError(
+      'The "--use-current-directory" and "--custom-directory" flags cannot be used together.',
+    );
+  }
 
   if (useCurrentDirectory) {
     // The "--use-current-directory" command-line flag was specified, so there is no need to prompt
     // the user.
-    projectName = CURRENT_DIRECTORY_NAME;
+    projectName = name ?? CURRENT_DIRECTORY_NAME;
     projectPath = CWD;
     shouldCreateNewDir = false;
-  } else if (projectName !== undefined) {
+  } else if (customDirectory !== undefined) {
+    projectPath = path.resolve(CWD, customDirectory);
+    projectName = name ?? path.basename(projectPath);
+    shouldCreateNewDir = true;
+  } else if (name !== undefined) {
     // The project name was specified on the command-line.
-    const baseDirectory =
-      customDirectory === undefined ? CWD : path.join(CWD, customDirectory);
-    projectPath = path.join(baseDirectory, projectName);
+    projectName = name;
+    projectPath = path.resolve(CWD, projectName);
     shouldCreateNewDir = true;
   } else if (yes) {
     // The "--yes" command-line flag was specified and the project name was not specified on the
@@ -60,6 +73,7 @@ export async function getProjectPath(
   promptLog(`Using a project name of: ${chalk.green(projectName)}`);
 
   return {
+    projectName,
     projectPath,
     shouldCreateNewDir,
   };
@@ -78,7 +92,7 @@ async function getNewProjectName(): Promise<[string, string, boolean]> {
   }
 
   const projectName = await getInputString("Enter the name of the project:");
-  const projectPath = path.join(CWD, projectName);
+  const projectPath = path.resolve(CWD, projectName);
 
   return [projectName, projectPath, true];
 }

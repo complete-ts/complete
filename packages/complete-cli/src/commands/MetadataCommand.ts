@@ -1,12 +1,23 @@
 import { Command, Option } from "clipanion";
-import { assertObject, isObject } from "complete-common";
-import { getFilePath, getJSONC, isFile, writeFile } from "complete-node";
+import type { DependencyType } from "complete-node";
+import {
+  fatalError,
+  getFilePath,
+  getPackageJSON,
+  isFile,
+  packageJSONHasDependency,
+} from "complete-node";
 import path from "node:path";
 import {
-  createDependencyLock,
   PACKAGE_METADATA_JSON,
-  PACKAGE_METADATA_SCHEMA_URL,
+  writePackageMetadataDependencyLocks,
 } from "../packageMetadata.js";
+
+const DEPENDENCY_TYPES = [
+  "dependencies",
+  "devDependencies",
+  "peerDependencies",
+] as const satisfies readonly DependencyType[];
 
 export class MetadataCommand extends Command {
   static override paths = [["metadata"], ["m"]];
@@ -24,38 +35,49 @@ export class MetadataCommand extends Command {
   async execute(): Promise<void> {
     const packageJSONPath = await getFilePath("package.json", undefined);
     const packageRoot = path.dirname(packageJSONPath);
-    const packageMetadataPath = path.join(packageRoot, PACKAGE_METADATA_JSON);
-    const packageMetadataExists = await isFile(packageMetadataPath);
+    const dependencyType = await getDependencyType(
+      packageJSONPath,
+      this.dependencyName,
+    );
+    const packageMetadataExists = await isFile(
+      path.join(packageRoot, PACKAGE_METADATA_JSON),
+    );
 
-    let packageMetadata: Record<string, unknown>;
-    if (packageMetadataExists) {
-      const packageMetadataUnknown = await getJSONC(packageMetadataPath);
-      assertObject(
-        packageMetadataUnknown,
-        `Failed to parse the metadata file at: ${packageMetadataPath}`,
-      );
-      packageMetadata = packageMetadataUnknown;
-    } else {
-      packageMetadata = {
-        $schema: PACKAGE_METADATA_SCHEMA_URL,
-      };
-    }
-
-    let dependencies: Record<string, unknown>;
-    if (isObject(packageMetadata["dependencies"])) {
-      // eslint-disable-next-line @typescript-eslint/prefer-destructuring
-      dependencies = packageMetadata["dependencies"];
-    } else {
-      dependencies = {};
-      packageMetadata["dependencies"] = dependencies;
-    }
-
-    dependencies[this.dependencyName] = createDependencyLock(this.reason ?? "");
-
-    const packageMetadataJSON = `${JSON.stringify(packageMetadata, undefined, 2)}\n`;
-    await writeFile(packageMetadataPath, packageMetadataJSON);
+    const packageMetadataPath = await writePackageMetadataDependencyLocks(
+      packageRoot,
+      dependencyType,
+      [
+        {
+          name: this.dependencyName,
+          reason: this.reason ?? "",
+        },
+      ],
+    );
 
     const verb = packageMetadataExists ? "modified" : "created";
     console.log(`Successfully ${verb}: ${packageMetadataPath}`);
   }
+}
+
+async function getDependencyType(
+  packageJSONPath: string,
+  dependencyName: string,
+): Promise<DependencyType> {
+  const packageJSON = await getPackageJSON(packageJSONPath);
+
+  for (const dependencyType of DEPENDENCY_TYPES) {
+    // eslint-disable-next-line no-await-in-loop
+    const hasDependency = await packageJSONHasDependency(
+      packageJSON,
+      dependencyName,
+      dependencyType,
+    );
+    if (hasDependency) {
+      return dependencyType;
+    }
+  }
+
+  fatalError(
+    `Failed to find "${dependencyName}" in the dependencies of: ${packageJSONPath}`,
+  );
 }

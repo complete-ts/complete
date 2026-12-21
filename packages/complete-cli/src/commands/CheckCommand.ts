@@ -13,6 +13,7 @@ import {
   ACTION_YML,
   ACTION_YML_TEMPLATE_PATH,
   CWD,
+  TEMPLATE_FILE_RENAMES,
   TEMPLATES_DYNAMIC_DIR,
   TEMPLATES_STATIC_DIR,
 } from "../constants.js";
@@ -105,22 +106,12 @@ async function checkTemplateDirectory(
 }
 
 function getProjectFilePath(relativeTemplateFilePath: string) {
+  const directoryName = path.dirname(relativeTemplateFilePath);
   const templateFileName = path.basename(relativeTemplateFilePath);
-  const projectFilePath = path.join(CWD, relativeTemplateFilePath);
+  const projectFileName =
+    TEMPLATE_FILE_RENAMES.get(templateFileName) ?? templateFileName;
 
-  switch (templateFileName) {
-    case "_cspell.config.jsonc": {
-      return path.resolve(projectFilePath, "..", "cspell.config.jsonc");
-    }
-
-    case "_gitattributes": {
-      return path.resolve(projectFilePath, "..", ".gitattributes");
-    }
-
-    default: {
-      return projectFilePath;
-    }
-  }
+  return path.join(CWD, directoryName, projectFileName);
 }
 
 /** @returns Whether the dynamic files were valid. */

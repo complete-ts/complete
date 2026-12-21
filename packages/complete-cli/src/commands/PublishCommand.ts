@@ -108,7 +108,9 @@ async function prePublish(
   packageManager: PackageManager,
 ) {
   await $`git pull --rebase`;
-  await $`git push`;
+  if (!dryRun) {
+    await $`git push`;
+  }
   await updateDependencies(skipUpdate, dryRun, packageManager);
   await incrementVersion(versionBumpType);
 
@@ -176,8 +178,18 @@ async function tryRunPackageScript(
     return;
   }
 
-  await $`git reset --hard`; // Revert the version changes.
+  await revertChanges(packageManager);
   fatalError(`Failed to run "${scriptName}".`);
+}
+
+/**
+ * Reverts the version bump and any uncommitted dependency updates. The dependencies are reinstalled
+ * afterward so that the "node_modules" directory matches the reverted lock file.
+ */
+async function revertChanges(packageManager: PackageManager) {
+  await $`git reset --hard`;
+  const installArgs = getPackageManagerInstallArgs(packageManager);
+  await $`${installArgs}`;
 }
 
 async function publish(dryRun: boolean, packageManager: PackageManager) {
@@ -188,7 +200,7 @@ async function publish(dryRun: boolean, packageManager: PackageManager) {
   );
 
   if (dryRun) {
-    await $`git reset --hard`; // Revert the version changes.
+    await revertChanges(packageManager);
   } else {
     const commitMessage = `chore: release ${version}`;
     await gitCommitAllAndPush(commitMessage);

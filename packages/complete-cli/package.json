@@ -35,6 +35,7 @@
     "clipanion": "catalog:",
     "complete-common": "workspace:*",
     "complete-node": "workspace:*",
+    "jsonc-parser": "catalog:",
     "source-map-support": "catalog:",
     "yaml": "catalog:"
   },
