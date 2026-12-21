@@ -51,30 +51,16 @@ await mapAsync(monorepoPackageNames, async (packageName) => {
   await stageMarkdownFile(srcPath, dstPath);
 });
 
-const srcPluginPath = path.join(
-  REPO_ROOT,
-  "packages",
-  "eslint-plugin-complete",
-  "docs",
+await mapAsync(
+  ["eslint-plugin-complete", "markdownlint-rule-complete"],
+  async (packageName) => {
+    const srcPath = path.join(REPO_ROOT, "packages", packageName, "docs");
+    const dstPath = path.join(docsDir, packageName);
+    await copyFileOrDirectory(srcPath, dstPath);
+    await deleteFileOrDirectory(path.join(dstPath, "template.md"));
+    await prepareMarkdownDirectory(dstPath);
+  },
 );
-const dstPluginPath = path.join(docsDir, "eslint-plugin-complete");
-await copyFileOrDirectory(srcPluginPath, dstPluginPath);
-const templatePath = path.join(dstPluginPath, "template.md");
-await deleteFileOrDirectory(templatePath);
-await prepareMarkdownDirectory(dstPluginPath);
-
-const srcMarkdownlintPluginPath = path.join(
-  REPO_ROOT,
-  "packages",
-  "markdownlint-rule-complete",
-  "docs",
-);
-const dstMarkdownlintPluginPath = path.join(
-  docsDir,
-  "markdownlint-rule-complete",
-);
-await copyFileOrDirectory(srcMarkdownlintPluginPath, dstMarkdownlintPluginPath);
-await prepareMarkdownDirectory(dstMarkdownlintPluginPath);
 
 async function prepareMarkdownDirectory(directoryPath: string) {
   const filePaths = await getFilePathsInDirectory(directoryPath, "files", true);

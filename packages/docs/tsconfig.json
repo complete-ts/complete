@@ -26,7 +26,6 @@
     "./src/**/*.mjs",
     "astro.config.mjs",
     "typedoc.config.base.mjs",
-    "../complete-common/typedoc.config.mjs",
-    "../complete-node/typedoc.config.mjs",
+    "../*/typedoc.config.mjs",
   ],
 }
