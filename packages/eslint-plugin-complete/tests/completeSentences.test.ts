@@ -1,3 +1,5 @@
+import { equal } from "node:assert/strict";
+import { test } from "node:test";
 import type { CompleteSentenceMessageIds } from "../src/completeSentence.js";
 import {
   getIncompleteSentences,
@@ -6,7 +8,7 @@ import {
 
 function testSentences(text: string, numSentences: number) {
   const sentences = getSentences(text);
-  expect(sentences.length).toBe(numSentences);
+  equal(sentences.length, numSentences);
 }
 
 test("Multiple kinds of punctuation", () => {
@@ -66,7 +68,7 @@ function testIncompleteSentence(
     throw new TypeError("Failed to get the first incomplete sentence.");
   }
 
-  expect(firstIncompleteSentence.messageId).toBe(messageId);
+  equal(firstIncompleteSentence.messageId, messageId);
 }
 
 test("Standard sentences", () => {

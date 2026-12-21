@@ -1,15 +1,13 @@
 import {
   $,
   assertGeneratedFilesUnchanged,
-  lintCommands,
   lintScript,
+  monorepoLintCommands,
 } from "complete-node";
 import path from "node:path";
-import {
-  CONFIGS_DIRECTORY_PATH,
-  generateRecommendedTS,
-} from "./generateRecommendedTS.js";
-import { generateRulesTS, RULES_TS_PATH } from "./generateRulesTS.js";
+import { generateCode } from "./generate.js";
+import { CONFIGS_DIRECTORY_PATH } from "./generateRecommendedTS.js";
+import { RULES_TS_PATH } from "./generateRulesTS.js";
 
 const CODE_GENERATION_OUTPUT_PATHS = [
   RULES_TS_PATH,
@@ -17,16 +15,7 @@ const CODE_GENERATION_OUTPUT_PATHS = [
 ] as const;
 
 await lintScript(import.meta.dirname, async () => {
-  await lintCommands(
-    import.meta.dirname,
-    [
-      "tsc --noEmit",
-      "tsc --noEmit --project ./scripts/tsconfig.json",
-      "tsc --noEmit --project ./tests/tsconfig.json",
-      "eslint",
-    ],
-    true,
-  );
+  await monorepoLintCommands(import.meta.dirname, [], true);
 
   // We cannot do generation at the same time as the other linting because it changes the
   // compilation output, creating a race condition.
@@ -37,10 +26,7 @@ await lintScript(import.meta.dirname, async () => {
 async function checkCodeGeneration() {
   await assertGeneratedFilesUnchanged(
     CODE_GENERATION_OUTPUT_PATHS,
-    async () => {
-      await generateRulesTS();
-      await generateRecommendedTS();
-    },
+    generateCode,
     "bun run generate",
   );
 }

@@ -6,13 +6,7 @@ export const ruleTester = new RuleTester({
   languageOptions: {
     parserOptions: {
       projectService: true,
-
-      /**
-       * Switching the below `__dirname` to `import.meta.dirname` causes test errors:
-       *
-       * SyntaxError: Cannot use 'import.meta' outside a module
-       */
-      tsconfigRootDir: path.join(__dirname, "fixtures"),
+      tsconfigRootDir: path.join(import.meta.dirname, "fixtures"),
     },
   },
 });

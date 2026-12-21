@@ -52,6 +52,27 @@ const MY_OBJECT: Readonly<Foo> = {
   `,
 });
 
+valid.push({
+  name: "Object with a const assertion",
+  code: `
+const MY_OBJECT = {
+  foo: 123,
+  bar: 456,
+} as const;
+  `,
+});
+
+valid.push({
+  name: "Object with only a getter",
+  code: `
+const MY_OBJECT = {
+  get foo() {
+    return 123;
+  },
+};
+  `,
+});
+
 invalid.push({
   name: "Writable map",
   code: `

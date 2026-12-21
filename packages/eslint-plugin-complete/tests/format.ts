@@ -1,3 +1,4 @@
+import { equal } from "node:assert/strict";
 import { formatText } from "../src/format.js";
 
 const FORMAT_TEST_MAX_LENGTH = 100;
@@ -15,5 +16,5 @@ export function testFormatText(
   }
 
   const formattedText = formatText(text, FORMAT_TEST_MAX_LENGTH);
-  expect(formattedText).toBe(expectedFormattedText);
+  equal(formattedText, expectedFormattedText);
 }

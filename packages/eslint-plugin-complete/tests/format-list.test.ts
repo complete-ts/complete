@@ -1,3 +1,4 @@
+import { test } from "node:test";
 import { testFormatText } from "./format.js";
 
 test("Hyphen list", () => {

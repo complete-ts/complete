@@ -40,7 +40,7 @@
     "docs:check": "bun run build && eslint-doc-generator --check",
     "generate": "bun ./scripts/generate.ts",
     "lint": "bun ./scripts/lint.ts",
-    "test": "jest"
+    "test": "bun test ./tests"
   },
   "dependencies": {
     "@typescript-eslint/type-utils": "catalog:",
@@ -49,17 +49,11 @@
     "ts-api-utils": "catalog:"
   },
   "devDependencies": {
-    "@babel/core": "catalog:",
-    "@babel/preset-env": "catalog:",
-    "@babel/preset-typescript": "catalog:",
-    "@types/jest": "catalog:",
     "@types/node": "catalog:",
     "@typescript-eslint/rule-tester": "catalog:",
-    "babel-jest": "catalog:",
     "complete-common": "workspace:*",
     "complete-node": "workspace:*",
     "eslint-doc-generator": "catalog:",
-    "jest": "catalog:",
     "prettier": "catalog:",
     "typescript": "catalog:"
   },

@@ -7,13 +7,8 @@ if (import.meta.main) {
 }
 
 export async function generateAll(): Promise<void> {
-  // Generating rules must come before configs and readme because it builds the "rules.ts" file
-  // (which is parsed later on).
-  console.log('Generating "rules.ts"...');
-  await generateRulesTS();
-
-  console.log('Generating "recommended.ts"...');
-  await generateRecommendedTS();
+  console.log('Generating "rules.ts" and "recommended.ts"...');
+  await generateCode();
 
   console.log(
     'Generating "website-root.md" and all of the individual rule docs...',
@@ -21,4 +16,10 @@ export async function generateAll(): Promise<void> {
   await $`bun run docs`;
 
   console.log("Success!");
+}
+
+/** Generating "rules.ts" must come first, since the other steps parse it. */
+export async function generateCode(): Promise<void> {
+  await generateRulesTS();
+  await generateRecommendedTS();
 }

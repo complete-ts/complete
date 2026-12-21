@@ -3,10 +3,5 @@
 
   "extends": "../../../tsconfig.monorepo.node.json",
 
-  "compilerOptions": {
-    // All types must be specified, since this completely overwrites previous values.
-    "types": ["jest", "node"],
-  },
-
   "include": ["./**/*.ts"],
 }

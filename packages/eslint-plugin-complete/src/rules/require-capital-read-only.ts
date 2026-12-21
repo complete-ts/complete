@@ -1,5 +1,6 @@
 import { ESLintUtils } from "@typescript-eslint/utils";
-import ts from "typescript";
+import { isPropertyReadonlyInType } from "ts-api-utils";
+import type ts from "typescript";
 import type { CollectionKind } from "../typeUtils.js";
 import { getMutableCollectionKind, getTypeName } from "../typeUtils.js";
 import { createRule, getCapitalizedConstDeclarators } from "../utils.js";
@@ -39,13 +40,14 @@ export const requireCapitalReadOnly = createRule<Options, MessageIds>({
   },
   create(context) {
     const parserServices = ESLintUtils.getParserServices(context);
+    const checker = parserServices.program.getTypeChecker();
 
     return {
       VariableDeclaration(node) {
         for (const declaration of getCapitalizedConstDeclarators(node)) {
           const type = parserServices.getTypeAtLocation(declaration);
 
-          const messageId = getErrorMessageId(type);
+          const messageId = getErrorMessageId(type, checker);
           if (messageId === undefined) {
             continue;
           }
@@ -60,13 +62,16 @@ export const requireCapitalReadOnly = createRule<Options, MessageIds>({
   },
 });
 
-function getErrorMessageId(type: ts.Type): MessageIds | undefined {
+function getErrorMessageId(
+  type: ts.Type,
+  checker: ts.TypeChecker,
+): MessageIds | undefined {
   const typeName = getTypeName(type);
   if (typeName === undefined) {
     return undefined;
   }
 
-  if (typeName === "__object" && !isReadOnlyObject(type)) {
+  if (typeName === "__object" && !isReadOnlyObject(type, checker)) {
     return "readOnlyObject";
   }
 
@@ -76,39 +81,10 @@ function getErrorMessageId(type: ts.Type): MessageIds | undefined {
     : MESSAGE_IDS[mutableCollectionKind];
 }
 
-function isReadOnlyObject(type: ts.Type): boolean {
-  const symbols = type.getProperties();
-  return symbols.every((symbol) => isReadonlySymbol(symbol));
+function isReadOnlyObject(type: ts.Type, checker: ts.TypeChecker): boolean {
+  return type
+    .getProperties()
+    .every((property) =>
+      isPropertyReadonlyInType(type, property.getEscapedName(), checker),
+    );
 }
-
-/* eslint-disable */
-/**
- * This is copied from TypeScript internally; it is not exported or exposed:
- * https://github.com/microsoft/TypeScript/issues/31296
- */
-function isReadonlySymbol(symbol: ts.Symbol): boolean {
-  // The following symbols are considered read-only:
-  // - Properties with a 'readonly' modifier
-  // - Variables declared with 'const'
-  // - Get accessors without matching set accessors
-  // - Enum members
-  // - Object.defineProperty assignments with writable false or no setter
-  // - Unions and intersections of the above (unions and intersections eagerly set isReadonly on
-  //   creation)
-  return !!(
-    // prettier-ignore
-    // @ts-expect-error Using internal functions.
-    ts.getCheckFlags(symbol) & ts.CheckFlags.Readonly ||
-      (symbol.flags & ts.SymbolFlags.Property &&
-        // @ts-expect-error Using internal functions.
-        ts.getDeclarationModifierFlagsFromSymbol(symbol) &
-          ts.ModifierFlags.Readonly) ||
-      (symbol.flags & ts.SymbolFlags.Variable &&
-        // @ts-expect-error Using internal functions.
-        ts.getDeclarationNodeFlagsFromSymbol(symbol) & ts.NodeFlags.Const) ||
-      (symbol.flags & ts.SymbolFlags.Accessor &&
-        !(symbol.flags & ts.SymbolFlags.SetAccessor)) ||
-      symbol.flags & ts.SymbolFlags.EnumMember
-  );
-}
-/* eslint-enable */
