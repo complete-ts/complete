@@ -1,19 +1,14 @@
 import starlight from "@astrojs/starlight";
 import { defineConfig } from "astro/config";
-import { mapAsync } from "complete-common";
 import starlightLinksValidator from "starlight-links-validator";
 import { createStarlightTypeDocPlugin } from "starlight-typedoc";
-import typeDocPackageNames from "./typedoc-package-names.json" with { type: "json" };
+import completeCommonTypeDocConfig from "../complete-common/typedoc.config.mjs"; // eslint-disable-line import-x/no-relative-packages
+import completeNodeTypeDocConfig from "../complete-node/typedoc.config.mjs"; // eslint-disable-line import-x/no-relative-packages
 
-const typeDocPlugins = await mapAsync(
-  typeDocPackageNames,
-  async (packageName) => {
-    const { default: config } = await import(
-      `../${packageName}/typedoc.config.mjs`
-    );
-    return getTypeDocPlugin(packageName, config);
-  },
-);
+const TYPE_DOC_CONFIGS = new Map([
+  ["complete-common", completeCommonTypeDocConfig],
+  ["complete-node", completeNodeTypeDocConfig],
+]);
 
 export default defineConfig({
   site: "https://complete-ts.github.io",
@@ -34,7 +29,12 @@ export default defineConfig({
         src: "./src/assets/logo.png",
         alt: "Complete Logo",
       },
-      plugins: [...typeDocPlugins, starlightLinksValidator()],
+      plugins: [
+        ...[...TYPE_DOC_CONFIGS].map(([packageName, config]) =>
+          getTypeDocPlugin(packageName, config),
+        ),
+        starlightLinksValidator(),
+      ],
       sidebar: [
         "overview",
         "complete-cli",
