@@ -27,7 +27,6 @@ if (lintPackages.includes(DOCS_PACKAGE_NAME)) {
 console.log("Successfully linted all monorepo packages.");
 
 async function lintPackagesConcurrently(packageNames: readonly string[]) {
-  // The commands start executing as soon as they are created.
   const lintPackageCommands: readonly LintCommand[] = packageNames.map(
     (packageName) => {
       const packagePath = path.join(REPO_ROOT, "packages", packageName);
@@ -35,7 +34,12 @@ async function lintPackagesConcurrently(packageNames: readonly string[]) {
         cwd: packagePath,
         all: true,
       });
-      return [packageName, $$`bun run lint`];
+      return [
+        packageName,
+        async () => {
+          await $$`bun run lint`;
+        },
+      ];
     },
   );
 

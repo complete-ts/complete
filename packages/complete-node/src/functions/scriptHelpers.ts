@@ -26,8 +26,14 @@ import { getArgs } from "./utils.js";
 
 export { sleep } from "complete-common";
 
-/** This should match what is listed in the "complete-lint/website-root.md" file. */
-const DEFAULT_LINT_COMMANDS = [
+/**
+ * The commands that the `lintCommands` helper function runs by default. These are the standard
+ * tools that are listed in the documentation for `complete-lint`:
+ * https://complete-ts.github.io/complete-lint#step-5---create-a-lint-script
+ *
+ * This should match what is listed in the "complete-lint/website-root.md" file.
+ */
+export const DEFAULT_LINT_COMMANDS = [
   // Use TypeScript to type-check the code.
   "tsc --noEmit",
   "tsc --noEmit --project ./scripts/tsconfig.json",
@@ -175,9 +181,13 @@ export async function script(
   printSuccess(startTime, verb, packageName);
 }
 
-/** The type given to the `lintCommands` helper function. */
+/**
+ * The type given to the `lintCommands` helper function. Either a shell command or a tuple of a name
+ * and a function that performs the check. (A function is used instead of a promise so that the
+ * check does not start until `lintCommands` runs it.)
+ */
 export type LintCommand =
-  string | readonly [name: string, promise: Promise<unknown>];
+  string | readonly [name: string, task: () => Promise<unknown>];
 
 /**
  * Helper function to run a series of concurrent lint commands. Nice console output will be shown
@@ -185,9 +195,7 @@ export type LintCommand =
  *
  * @param importMetaDirname The value of `import.meta.dirname` (so that this function can find the
  *                          package root).
- * @param commands Optional. The commands or functions to run. Defaults to the standard tools that
- *                 are listed in the documentation for `complete-lint`:
- * https://complete-ts.github.io/complete-lint#step-5---create-a-lint-script
+ * @param commands Optional. The commands or functions to run. Defaults to `DEFAULT_LINT_COMMANDS`.
  * @param quiet Optional. If true, will not print the time taken. Defaults to false.
  */
 export async function lintCommands(
@@ -232,10 +240,10 @@ export async function lintCommands(
       };
     }
 
-    // Handle promises.
+    const [title, task] = command;
     return {
-      task: async () => await command[1],
-      title: command[0],
+      task,
+      title,
     };
   });
 

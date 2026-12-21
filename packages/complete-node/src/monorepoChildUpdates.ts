@@ -10,6 +10,14 @@ export interface PendingUpdate {
   readonly newVersion: string;
 }
 
+/**
+ * The keys of maps that contain this interface are the "name" fields of the "package.json" files.
+ */
+export interface MonorepoChildPackage {
+  readonly packageJSONPath: string;
+  readonly packageJSON: ReadonlyRecord<string, unknown>;
+}
+
 const NON_EXACT_VERSION_PREFIXES = ["^", "~"] as const;
 
 /**
@@ -21,15 +29,15 @@ const NON_EXACT_VERSION_PREFIXES = ["^", "~"] as const;
  */
 export function getMonorepoChildPendingUpdates(
   monorepoDependencies: ReadonlyRecord<string, string>,
-  childPackageJSONMap: ReadonlyMap<string, ReadonlyRecord<string, unknown>>,
+  childPackageMap: ReadonlyMap<string, MonorepoChildPackage>,
 ): ReadonlyMap<string, readonly PendingUpdate[]> {
   const pendingUpdatesMap = new Map<string, readonly PendingUpdate[]>();
 
-  for (const [childPackageName, childPackageJSON] of childPackageJSONMap) {
+  for (const [childPackageName, { packageJSON }] of childPackageMap) {
     const pendingUpdates: PendingUpdate[] = [];
 
     for (const depType of DEPENDENCY_TYPES_TO_CHECK) {
-      const childDependencies = childPackageJSON[depType];
+      const childDependencies = packageJSON[depType];
       if (!isObject(childDependencies)) {
         continue;
       }
@@ -58,7 +66,7 @@ export function getMonorepoChildPendingUpdates(
         const expectedVersion = getExpectedVersion(
           depName,
           monorepoDependencies,
-          childPackageJSONMap,
+          childPackageMap,
         );
         if (depVersion !== expectedVersion) {
           pendingUpdates.push({
@@ -117,11 +125,11 @@ export function applyPendingUpdates(
 export function getExpectedVersion(
   depName: string,
   monorepoDependencies: ReadonlyRecord<string, string>,
-  childPackageJSONMap: ReadonlyMap<string, ReadonlyRecord<string, unknown>>,
+  childPackageMap: ReadonlyMap<string, MonorepoChildPackage>,
 ): string {
-  const otherPackageJSON = childPackageJSONMap.get(depName);
+  const otherPackage = childPackageMap.get(depName);
 
-  if (otherPackageJSON === undefined) {
+  if (otherPackage === undefined) {
     const monorepoVersion = monorepoDependencies[depName];
     if (monorepoVersion === undefined) {
       throw new Error(
@@ -132,7 +140,7 @@ export function getExpectedVersion(
     return monorepoVersion;
   }
 
-  const { version } = otherPackageJSON;
+  const { version } = otherPackage.packageJSON;
   assertString(
     version,
     `The "version" property of the "${depName}" package is not a string: ${version}`,
@@ -144,13 +152,13 @@ export function getExpectedVersion(
 /** Helper function to get the root monorepo dependencies that no child package uses. */
 export function getUnusedMonorepoDependencies(
   monorepoDependencies: ReadonlyRecord<string, unknown>,
-  childPackageJSONMap: ReadonlyMap<string, ReadonlyRecord<string, unknown>>,
+  childPackageMap: ReadonlyMap<string, MonorepoChildPackage>,
 ): readonly string[] {
   const usedDependencies = new Set<string>();
 
-  for (const childPackageJSON of childPackageJSONMap.values()) {
+  for (const { packageJSON } of childPackageMap.values()) {
     for (const dependencyType of DEPENDENCY_TYPES_TO_CHECK) {
-      const dependencies = childPackageJSON[dependencyType];
+      const dependencies = packageJSON[dependencyType];
       if (!isObject(dependencies)) {
         continue;
       }

@@ -32,6 +32,7 @@ import {
   getPackageManagerInstallArgs,
   getPackageManagerLockFileName,
   getPackageManagerPublishCommand,
+  getPackageManagerRunArgs,
 } from "./packageManager.js";
 import { printSuccess } from "./scriptHelpers.js";
 import { updatePackageJSONDependencies } from "./update.js";
@@ -135,11 +136,14 @@ export async function monorepoPublish(
   if (scripts !== undefined) {
     for (const scriptName of PACKAGE_SCRIPTS_THAT_MUST_PASS) {
       const scriptCommand = scripts[scriptName];
-      if (typeof scriptCommand === "string") {
-        // If we run the scripts at the same time, then ESLint will fail with strange errors.
-        // eslint-disable-next-line no-await-in-loop
-        await $package`${packageManager} run ${scriptName}`;
+      if (typeof scriptCommand !== "string") {
+        continue;
       }
+
+      // If we run the scripts at the same time, then ESLint will fail with strange errors.
+      const runArgs = getPackageManagerRunArgs(packageManager, scriptName);
+      // eslint-disable-next-line no-await-in-loop
+      await $package`${runArgs}`;
     }
   }
 

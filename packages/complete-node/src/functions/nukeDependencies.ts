@@ -1,9 +1,8 @@
 import path from "node:path";
-import { PackageManager } from "../enums/PackageManager.js";
 import { $ } from "./execa.js";
 import { assertFile, deleteFileOrDirectory } from "./file.js";
 import {
-  getPackageManagerForProject,
+  getPackageManagerForProjectOrDefault,
   getPackageManagerInstallArgs,
   getPackageManagerLockFileName,
 } from "./packageManager.js";
@@ -40,7 +39,7 @@ export async function nukeDependencies(packageRoot?: string): Promise<void> {
   console.log(`Removed: ${nodeModulesPath}`);
 
   const packageManager =
-    (await getPackageManagerForProject(packageRoot)) ?? PackageManager.npm;
+    await getPackageManagerForProjectOrDefault(packageRoot);
   const packageManagerLockFileName =
     getPackageManagerLockFileName(packageManager);
   const packageManagerLockFilePath = path.join(

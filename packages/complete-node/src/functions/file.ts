@@ -104,7 +104,8 @@ export async function exists(filePath: string): Promise<boolean> {
 }
 
 /**
- * Helper function to get a SHA1 hash for every file in a directory. (This function correctly
+ * Helper function to get a SHA1 hash that represents the contents of a directory. It is computed
+ * from the relative path and the SHA1 hash of every file in the directory. (This function correctly
  * handles nested subdirectories.)
  *
  * This is useful to see if the contents of a directory have changed in any way.
@@ -116,17 +117,20 @@ export async function getDirectoryHashSHA1(
 ): Promise<string> {
   const filePaths = await getFilePathsInDirectory(directoryPath, "files", true);
 
-  const fileInfos = await mapAsync(filePaths, async (filePath) => ({
-    filePath,
-    hash: await getFileHashSHA1(filePath),
-  }));
+  const fileEntries = await mapAsync(filePaths, async (filePath) => {
+    const relativePath = path
+      .relative(directoryPath, filePath)
+      .replaceAll(path.sep, "/");
+    const fileHash = await getFileHashSHA1(filePath);
+    return `${relativePath}:${fileHash}`;
+  });
 
-  // Ensure that the ordering is deterministic.
-  const sortedFileInfos = fileInfos.toSorted((a, b) =>
-    a.filePath.localeCompare(b.filePath),
-  );
+  const hash = createHash("sha1");
+  for (const fileEntry of fileEntries.toSorted()) {
+    hash.update(`${fileEntry}\n`);
+  }
 
-  return JSON.stringify(sortedFileInfos);
+  return hash.digest("hex");
 }
 
 /**
@@ -449,8 +453,8 @@ export async function renameFileOrDirectory(
     // https://stackoverflow.com/questions/43206198/what-does-the-exdev-cross-device-link-not-permitted-error-mean
     if (isObject(error) && error["code"] === "EXDEV") {
       try {
-        await fs.cp(srcPath, dstPath, { recursive: true });
-        await fs.rm(srcPath, { recursive: true });
+        await copyFileOrDirectory(srcPath, dstPath);
+        await deleteFileOrDirectory(srcPath);
       } catch (error_) {
         throw new Error(
           `Failed to rename/move "${srcPath}" to "${dstPath}" across a file system boundary.`,

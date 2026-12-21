@@ -9,12 +9,14 @@ import {
   getPackageManagerAddDevCommand,
   getPackageManagerExecCommand,
   getPackageManagerForProject,
+  getPackageManagerForProjectOrDefault,
   getPackageManagerInstallArgs,
   getPackageManagerInstallCICommand,
   getPackageManagerInstallCommand,
   getPackageManagerLockFileName,
   getPackageManagerLockFileNames,
   getPackageManagerPublishCommand,
+  getPackageManagerRunArgs,
 } from "../../src/functions/packageManager.js";
 
 describe("getPackageManagerAddCommand", () => {
@@ -121,6 +123,39 @@ describe("getPackageManagerForProject", () => {
         recursive: true,
       });
     }
+  });
+});
+
+describe("getPackageManagerForProjectOrDefault", () => {
+  test("should default to npm when there is no lock file", async () => {
+    const tempDir = await fs.mkdtemp(path.join(os.tmpdir(), "complete-node-"));
+    try {
+      equal(
+        await getPackageManagerForProjectOrDefault(tempDir),
+        PackageManager.npm,
+      );
+
+      await fs.writeFile(path.join(tempDir, "pnpm-lock.yaml"), "");
+      equal(
+        await getPackageManagerForProjectOrDefault(tempDir),
+        PackageManager.pnpm,
+      );
+    } finally {
+      await fs.rm(tempDir, {
+        force: true,
+        recursive: true,
+      });
+    }
+  });
+});
+
+describe("getPackageManagerRunArgs", () => {
+  test("should return the run arguments", () => {
+    deepStrictEqual(getPackageManagerRunArgs(PackageManager.bun, "build"), [
+      "bun",
+      "run",
+      "build",
+    ]);
   });
 });
 

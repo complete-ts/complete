@@ -29,10 +29,19 @@ export async function getPackageJSON(
 ): Promise<Record<string, unknown>> {
   const filePath = await getFilePath("package.json", filePathOrDirPath);
   const packageJSONContents = await readFile(filePath);
-  const packageJSON: unknown = JSON.parse(packageJSONContents);
-  if (!isObject(packageJSON)) {
+  let packageJSON: unknown;
+  try {
+    packageJSON = JSON.parse(packageJSONContents);
+  } catch (error) {
     throw new Error(
       `Failed to parse a "package.json" file at the following path: ${filePath}`,
+      { cause: error },
+    );
+  }
+
+  if (!isObject(packageJSON)) {
+    throw new Error(
+      `The "package.json" file at the following path is not an object: ${filePath}`,
     );
   }
 

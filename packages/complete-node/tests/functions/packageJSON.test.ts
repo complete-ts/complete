@@ -1,6 +1,10 @@
 import { deepStrictEqual, equal, rejects } from "node:assert/strict";
+import fs from "node:fs/promises";
+import os from "node:os";
+import path from "node:path";
 import { describe, test } from "node:test";
 import {
+  getPackageJSON,
   getPackageJSONDependencies,
   getPackageJSONField,
   getPackageJSONFieldMandatory,
@@ -26,6 +30,27 @@ const PACKAGE_JSON = {
   },
   version: "1.2.3",
 } as const;
+
+describe("getPackageJSON", () => {
+  test("should include the file path when the file is not valid JSON", async () => {
+    const tempDir = await fs.mkdtemp(path.join(os.tmpdir(), "complete-node-"));
+    try {
+      const packageJSONPath = path.join(tempDir, "package.json");
+      await fs.writeFile(packageJSONPath, "{");
+      await rejects(getPackageJSON(packageJSONPath), (error) => {
+        equal(error instanceof Error, true);
+        equal((error as Error).message.includes(packageJSONPath), true);
+        equal((error as Error).cause instanceof SyntaxError, true);
+        return true;
+      });
+    } finally {
+      await fs.rm(tempDir, {
+        force: true,
+        recursive: true,
+      });
+    }
+  });
+});
 
 describe("getPackageJSONDependencies", () => {
   test("should get the dependencies by default", async () => {

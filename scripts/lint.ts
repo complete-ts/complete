@@ -1,32 +1,30 @@
 // This script lints the monorepo. It does not run the lint scripts for each individual package. For
 // that, use the "lint-all.ts" script.
 
-import { lintCommands } from "complete-node";
+import { DEFAULT_LINT_COMMANDS, lintCommands } from "complete-node";
+
+/** The monorepo runs these tools with different arguments than the defaults. */
+const OVERRIDDEN_TOOLS: ReadonlySet<string> = new Set([
+  "complete-cli",
+  "eslint",
+  "tsc",
+]);
+
+const defaultLintCommands = DEFAULT_LINT_COMMANDS.filter((command) => {
+  const tool = command.split(" ", 1)[0] ?? "";
+  return !OVERRIDDEN_TOOLS.has(tool);
+});
 
 await lintCommands(import.meta.dirname, [
-  // Use TypeScript to type-check the code.
+  ...defaultLintCommands,
+
+  // The monorepo does not have a "scripts/tsconfig.json" file.
   "tsc --noEmit",
 
-  // Use ESLint to lint the TypeScript code.
-  "eslint scripts *.js *.mjs", // We have to exclude the packages directory.
+  // We have to exclude the packages directory.
+  "eslint scripts *.js *.mjs",
 
-  // Use Prettier to check formatting.
-  // - "--log-level=warn" makes it only output errors.
-  "prettier --log-level=warn --check .",
-
-  // Use Knip to check for unused files, exports, and dependencies.
-  // - "--treat-config-hints-as-errors" - Exit with non-zero code (1) if there are any configuration
-  //   hints.
-  "knip --treat-config-hints-as-errors",
-
-  // Use CSpell to spell check every file.
-  // - "--no-progress" and "--no-summary" make it only output errors.
-  "cspell --no-progress --no-summary",
-
-  // Check for unused words in the CSpell configuration file.
-  "cspell-check-unused-words",
-
-  // Check for template updates.
+  // Check for template updates using the local version of "complete-cli".
   "bun ./packages/complete-cli/src/main.ts check --ignore build.ts,ci.yml,eslint.config.mjs,knip.config.js,lint.ts,tsconfig.json",
 
   // Use markdownlint to lint Markdown files.

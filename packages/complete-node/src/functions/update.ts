@@ -4,16 +4,22 @@
  * @module
  */
 
-import { assertObject, isObject } from "complete-common";
+import type { ReadonlyRecord } from "complete-common";
+import {
+  assertObject,
+  isArrayString,
+  isObject,
+  mapAsync,
+} from "complete-common";
+import fs from "node:fs/promises";
 import path from "node:path";
-import { PackageManager } from "../enums/PackageManager.js";
 import { DEPENDENCY_TYPES_TO_CHECK } from "../internal.js";
 import { $ } from "./execa.js";
 import { getFilePath, isFile } from "./file.js";
 import { getJSONC } from "./jsonc.js";
 import { getPackageJSON } from "./packageJSON.js";
 import {
-  getPackageManagerForProject,
+  getPackageManagerForProjectOrDefault,
   getPackageManagerInstallArgs,
 } from "./packageManager.js";
 import { readFile } from "./readWrite.js";
@@ -46,7 +52,8 @@ const COOLDOWN_DURATION = "7d";
  * @param quiet Optional. Whether to suppress console output. Default is false.
  * @param packagesWithoutCooldown Optional. Package names that should be updated without applying
  *                                the dependency cooldown.
- * @returns Whether the "package.json" file was updated.
+ * @returns Whether the "package.json" file (or the "package.json" file of any workspace) was
+ *          updated.
  */
 export async function updatePackageJSONDependencies(
   filePathOrDirPath?: string,
@@ -58,9 +65,16 @@ export async function updatePackageJSONDependencies(
   const packageRoot = path.dirname(packageJSONPath);
   const packagesToIgnore = await getPackagesToIgnore(packageRoot, quiet);
   const packageJSON = await getPackageJSON(packageJSONPath);
-  const hasWorkspaces = isObject(packageJSON["workspaces"]);
+  const workspacePatterns = getWorkspacePatterns(packageJSON);
+  const hasWorkspaces = workspacePatterns.length > 0;
 
-  const packageJSONChanged = await (quiet
+  const packageJSONPaths = await getPackageJSONPaths(
+    packageRoot,
+    workspacePatterns,
+  );
+  const oldPackageJSONStrings = await readFiles(packageJSONPaths);
+
+  await (quiet
     ? runNPMCheckUpdatesQuiet(
         packageJSONPath,
         packagesToIgnore,
@@ -68,12 +82,17 @@ export async function updatePackageJSONDependencies(
         hasWorkspaces,
       )
     : runNPMCheckUpdates(
-        packageJSONPath,
         packagesToIgnore,
         packagesWithoutCooldown,
         hasWorkspaces,
         packageRoot,
       ));
+
+  const newPackageJSONStrings = await readFiles(packageJSONPaths);
+  const packageJSONChanged = oldPackageJSONStrings.some(
+    (oldPackageJSONString, i) =>
+      oldPackageJSONString !== newPackageJSONStrings[i],
+  );
 
   if (packageJSONChanged && installAfterUpdate) {
     const $$ = $({
@@ -82,7 +101,7 @@ export async function updatePackageJSONDependencies(
       stderr: quiet ? "pipe" : "inherit",
     });
     const packageManager =
-      (await getPackageManagerForProject(packageRoot)) ?? PackageManager.npm;
+      await getPackageManagerForProjectOrDefault(packageRoot);
     const installArgs = getPackageManagerInstallArgs(packageManager);
     await $$`${installArgs}`;
   }
@@ -106,6 +125,38 @@ function getNCUArgs(
   }
 
   return args;
+}
+
+/**
+ * Helper function to get the path to the root "package.json" file and the paths to the
+ * "package.json" files of every workspace, since `npm-check-updates` can modify any of them.
+ */
+async function getPackageJSONPaths(
+  packageRoot: string,
+  workspacePatterns: readonly string[],
+): Promise<readonly string[]> {
+  const rootPackageJSONPath = path.join(packageRoot, "package.json");
+  if (workspacePatterns.length === 0) {
+    return [rootPackageJSONPath];
+  }
+
+  const includePatterns = workspacePatterns
+    .filter((pattern) => !pattern.startsWith("!"))
+    .map((pattern) => path.posix.join(pattern, "package.json"));
+  const excludePatterns = workspacePatterns
+    .filter((pattern) => pattern.startsWith("!"))
+    .map((pattern) => path.posix.join(pattern.slice(1), "package.json"));
+
+  const packageJSONPaths = [rootPackageJSONPath];
+  const globOptions = {
+    cwd: packageRoot,
+    exclude: ["**/node_modules/**", ...excludePatterns],
+  };
+  for await (const filePath of fs.glob(includePatterns, globOptions)) {
+    packageJSONPaths.push(path.join(packageRoot, filePath));
+  }
+
+  return packageJSONPaths;
 }
 
 /**
@@ -164,23 +215,45 @@ async function getPackagesToIgnore(
   return packagesToIgnore;
 }
 
+/** @see https://docs.npmjs.com/cli/v11/configuring-npm/package-json#workspaces */
+function getWorkspacePatterns(
+  packageJSON: ReadonlyRecord<string, unknown>,
+): readonly string[] {
+  const { workspaces } = packageJSON;
+
+  if (isArrayString(workspaces)) {
+    return workspaces;
+  }
+
+  if (isObject(workspaces) && isArrayString(workspaces["packages"])) {
+    return workspaces["packages"];
+  }
+
+  return [];
+}
+
+async function readFiles(
+  filePaths: readonly string[],
+): Promise<readonly string[]> {
+  return await mapAsync(
+    filePaths,
+    async (filePath) => await readFile(filePath),
+  );
+}
+
 /**
  * It is impossible to invoke `npm-check-updates` programmatically and get the useful CLI output:
  * https://github.com/raineorshine/npm-check-updates/issues/1499
  *
  * Thus, we have to invoke it using a shell.
- *
- * @returns Whether the "package.json" file was changed by `npm-check-updates`.
  */
 async function runNPMCheckUpdates(
-  packageJSONPath: string,
   packagesToIgnore: readonly string[],
   packagesWithoutCooldown: readonly string[],
   hasWorkspaces: boolean,
   packageRoot: string,
-): Promise<boolean> {
+) {
   const $$ = $({ cwd: packageRoot });
-  const oldPackageJSONString = await readFile(packageJSONPath);
 
   // - We invoke the "ncu" bin alias instead of the equivalently-functional "npm-check-updates" bin.
   //   On Windows, Bun generates manifest-less ".exe" bin shims; since "npm-check-updates.exe"
@@ -196,31 +269,28 @@ async function runNPMCheckUpdates(
   );
   await $$`ncu ${args}`;
 
-  if (packagesWithoutCooldown.length > 0) {
-    const noCooldownArgs = getNCUArgs("0", packagesToIgnore, hasWorkspaces);
-    await $$`ncu ${noCooldownArgs} --filter ${packagesWithoutCooldown.join(",")}`;
+  if (packagesWithoutCooldown.length === 0) {
+    return;
   }
 
-  const newPackageJSONString = await readFile(packageJSONPath);
-  return oldPackageJSONString !== newPackageJSONString;
+  const noCooldownArgs = getNCUArgs("0", packagesToIgnore, hasWorkspaces);
+  await $$`ncu ${noCooldownArgs} --filter ${packagesWithoutCooldown.join(",")}`;
 }
 
 /**
  * Unlike the `runNPMCheckUpdates` function, we can safely run it through TypeScript when no CLI
  * output is required.
- *
- * @returns Whether the "package.json" file was changed by `npm-check-updates`.
  */
 async function runNPMCheckUpdatesQuiet(
   packageJSONPath: string,
   packagesToIgnore: readonly string[],
   packagesWithoutCooldown: readonly string[],
   hasWorkspaces: boolean,
-): Promise<boolean> {
+) {
   // We need to perform a dynamic import for "npm-check-updates" since the module has side effects:
   // https://github.com/raineorshine/npm-check-updates/issues/1524
   const npmCheckUpdates = await import("npm-check-updates");
-  const upgradedPackages = await npmCheckUpdates.run({
+  await npmCheckUpdates.run({
     // Mitigate supply chain attacks while allowing explicitly trusted packages to update
     // immediately.
     cooldown: (packageName) =>
@@ -230,6 +300,4 @@ async function runNPMCheckUpdatesQuiet(
     upgrade: true,
     workspaces: hasWorkspaces,
   });
-
-  return isObject(upgradedPackages) && Object.keys(upgradedPackages).length > 0;
 }

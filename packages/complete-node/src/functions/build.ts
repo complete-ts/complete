@@ -6,11 +6,14 @@
 
 import { assertStringNotEmpty } from "complete-common";
 import path from "node:path";
-import { PackageManager } from "../enums/PackageManager.js";
-import { $, $o, $q } from "./execa.js";
+import { $, $q } from "./execa.js";
 import { assertFile } from "./file.js";
+import { isGitDirectoryClean } from "./git.js";
 import { getPackageJSON } from "./packageJSON.js";
-import { getPackageManagerForProject } from "./packageManager.js";
+import {
+  getPackageManagerForProjectOrDefault,
+  getPackageManagerRunArgs,
+} from "./packageManager.js";
 
 /**
  * Helper function to see if the compiled output that is checked-in to the Git repository is
@@ -25,17 +28,14 @@ import { getPackageManagerForProject } from "./packageManager.js";
  */
 export async function checkCompiledOutputInRepo(): Promise<void> {
   const cwd = process.cwd();
-  const packageManager =
-    (await getPackageManagerForProject(cwd)) ?? PackageManager.npm;
-  const commandArgs = [packageManager, "run", "build"];
-  await $q`${commandArgs}`;
+  const packageManager = await getPackageManagerForProjectOrDefault(cwd);
+  const runArgs = getPackageManagerRunArgs(packageManager, "build");
+  await $q`${runArgs}`;
 
-  const gitStatusOutput = await $o`git status --porcelain`;
-  const gitClean = gitStatusOutput === "";
-
+  const gitClean = await isGitDirectoryClean(cwd);
   if (!gitClean) {
     throw new Error(
-      `The compiled output does not match the Git repository. Run: ${commandArgs.join(" ")}`,
+      `The compiled output does not match the Git repository. Run: ${runArgs.join(" ")}`,
     );
   }
 }
@@ -67,11 +67,6 @@ export async function compileToSingleFileWithBun(
   target?: string,
 ): Promise<void> {
   const packageJSONPath = path.join(packageRoot, "package.json");
-  await assertFile(
-    packageJSONPath,
-    `Failed to find the project "package.json" file at: ${packageJSONPath}`,
-  );
-
   const { name } = await getPackageJSON(packageJSONPath);
 
   assertStringNotEmpty(
@@ -88,9 +83,8 @@ export async function compileToSingleFileWithBun(
   );
 
   // We invoke Bun with `execa` instead of the API to avoid this package depending on "@types/bun".
-  // This must be kept in since with the function documentation above. (See above for why we do not
+  // This must be kept in sync with the function documentation above. (See above for why we do not
   // use "--minify".)
-  await (target === undefined
-    ? $`bun build --compile --sourcemap --outfile=${outfile} ${entryPointPath}`
-    : $`bun build --compile --target=${target} --sourcemap --outfile=${outfile} ${entryPointPath}`);
+  const targetArgs = target === undefined ? [] : [`--target=${target}`];
+  await $`bun build --compile ${targetArgs} --sourcemap --outfile=${outfile} ${entryPointPath}`;
 }

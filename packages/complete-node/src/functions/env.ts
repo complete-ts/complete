@@ -28,7 +28,7 @@ export async function getEnv(importMetaDirname: string): Promise<void> {
     `The "${envPath}" file does not exist. Copy the ".env.example" file to a ".env" file at the root of the repository and re-run this program.`,
   );
 
-  dotenv.config({
+  const { error, parsed = {} } = dotenv.config({
     path: envPath,
 
     /**
@@ -41,11 +41,16 @@ export async function getEnv(importMetaDirname: string): Promise<void> {
     quiet: true,
   });
 
+  if (error !== undefined) {
+    throw new Error(`Failed to load the "${envPath}" file.`, { cause: error });
+  }
+
   // Loading values from the ".env" file will result in non-filled-in values being empty strings.
   // Since we might want to Zod to populate default values, we first convert empty strings to
-  // `undefined`.
-  for (const [key, value] of Object.entries(process.env)) {
-    if (value === "") {
+  // `undefined`. (Only variables from the ".env" file are affected; we do not want to delete
+  // variables from the parent environment.)
+  for (const key of Object.keys(parsed)) {
+    if (process.env[key] === "") {
       delete process.env[key]; // eslint-disable-line @typescript-eslint/no-dynamic-delete
     }
   }

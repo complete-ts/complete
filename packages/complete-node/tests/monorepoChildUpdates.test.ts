@@ -1,5 +1,6 @@
 import { deepStrictEqual, equal, throws } from "node:assert/strict";
 import { describe, test } from "node:test";
+import type { MonorepoChildPackage } from "../src/monorepoChildUpdates.js";
 import {
   applyPendingUpdates,
   getExpectedVersion,
@@ -12,10 +13,7 @@ const MONOREPO_DEPENDENCIES = {
   typescript: "6.0.0",
 } as const;
 
-const CHILD_PACKAGE_JSON_MAP: ReadonlyMap<
-  string,
-  Record<string, unknown>
-> = new Map([
+const CHILD_PACKAGE_JSON_ENTRIES = [
   [
     "package-a",
     {
@@ -39,34 +37,43 @@ const CHILD_PACKAGE_JSON_MAP: ReadonlyMap<
       version: "2.0.0",
     },
   ],
-]);
+] as const;
+
+const CHILD_PACKAGE_MAP = getChildPackageMap(CHILD_PACKAGE_JSON_ENTRIES);
+
+/** The directory names intentionally do not match the package names. */
+function getChildPackageMap(
+  entries: ReadonlyArray<readonly [string, Record<string, unknown>]>,
+): ReadonlyMap<string, MonorepoChildPackage> {
+  return new Map(
+    entries.map(([packageName, packageJSON], i) => [
+      packageName,
+      {
+        packageJSON,
+        packageJSONPath: `/monorepo/packages/directory-${i}/package.json`,
+      },
+    ]),
+  );
+}
 
 describe("getExpectedVersion", () => {
   test("should get the version from the monorepo root", () => {
     equal(
-      getExpectedVersion(
-        "chalk",
-        MONOREPO_DEPENDENCIES,
-        CHILD_PACKAGE_JSON_MAP,
-      ),
+      getExpectedVersion("chalk", MONOREPO_DEPENDENCIES, CHILD_PACKAGE_MAP),
       "5.0.0",
     );
   });
 
   test("should get the version from a monorepo package", () => {
     equal(
-      getExpectedVersion(
-        "package-a",
-        MONOREPO_DEPENDENCIES,
-        CHILD_PACKAGE_JSON_MAP,
-      ),
+      getExpectedVersion("package-a", MONOREPO_DEPENDENCIES, CHILD_PACKAGE_MAP),
       "1.2.3",
     );
   });
 
   test("should throw for an unknown dependency", () => {
     throws(() =>
-      getExpectedVersion("foo", MONOREPO_DEPENDENCIES, CHILD_PACKAGE_JSON_MAP),
+      getExpectedVersion("foo", MONOREPO_DEPENDENCIES, CHILD_PACKAGE_MAP),
     );
   });
 });
@@ -74,10 +81,7 @@ describe("getExpectedVersion", () => {
 describe("getUnusedMonorepoDependencies", () => {
   test("should return an empty array when every dependency is used", () => {
     deepStrictEqual(
-      getUnusedMonorepoDependencies(
-        MONOREPO_DEPENDENCIES,
-        CHILD_PACKAGE_JSON_MAP,
-      ),
+      getUnusedMonorepoDependencies(MONOREPO_DEPENDENCIES, CHILD_PACKAGE_MAP),
       [],
     );
   });
@@ -89,7 +93,7 @@ describe("getUnusedMonorepoDependencies", () => {
           ...MONOREPO_DEPENDENCIES,
           diff: "8.0.0",
         },
-        CHILD_PACKAGE_JSON_MAP,
+        CHILD_PACKAGE_MAP,
       ),
       ["diff"],
     );
@@ -100,7 +104,7 @@ describe("getMonorepoChildPendingUpdates", () => {
   test("should return no updates when everything is up to date", () => {
     const pendingUpdatesMap = getMonorepoChildPendingUpdates(
       MONOREPO_DEPENDENCIES,
-      CHILD_PACKAGE_JSON_MAP,
+      CHILD_PACKAGE_MAP,
     );
     equal(pendingUpdatesMap.size, 0);
   });
@@ -111,8 +115,8 @@ describe("getMonorepoChildPendingUpdates", () => {
         chalk: "5.1.0",
         typescript: "6.0.0",
       },
-      new Map([
-        ...CHILD_PACKAGE_JSON_MAP,
+      getChildPackageMap([
+        ...CHILD_PACKAGE_JSON_ENTRIES,
         [
           "package-a",
           {
@@ -158,7 +162,7 @@ describe("getMonorepoChildPendingUpdates", () => {
   test("should skip local file dependencies", () => {
     const pendingUpdatesMap = getMonorepoChildPendingUpdates(
       MONOREPO_DEPENDENCIES,
-      new Map([
+      getChildPackageMap([
         [
           "package-a",
           {
@@ -176,7 +180,7 @@ describe("getMonorepoChildPendingUpdates", () => {
     throws(() =>
       getMonorepoChildPendingUpdates(
         MONOREPO_DEPENDENCIES,
-        new Map([
+        getChildPackageMap([
           [
             "package-a",
             {
@@ -191,7 +195,7 @@ describe("getMonorepoChildPendingUpdates", () => {
     throws(() =>
       getMonorepoChildPendingUpdates(
         MONOREPO_DEPENDENCIES,
-        new Map([
+        getChildPackageMap([
           [
             "package-a",
             {

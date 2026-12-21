@@ -17,7 +17,10 @@ import {
   isFile,
   moveFileOrDirectory,
 } from "./file.js";
-import { packageJSONHasScript } from "./packageJSON.js";
+import {
+  getPackageJSONFieldMandatory,
+  packageJSONHasScript,
+} from "./packageJSON.js";
 import { readFile, writeFile } from "./readWrite.js";
 
 /**
@@ -33,7 +36,7 @@ export async function copyToMonorepoNodeModules(
   packageRoot: string,
 ): Promise<void> {
   const monorepoRoot = path.resolve(packageRoot, "..", "..");
-  const packageName = path.basename(packageRoot);
+  const packageName = await getPackageJSONFieldMandatory(packageRoot, "name");
   const monorepoNodeModulesPath = path.join(monorepoRoot, "node_modules");
 
   await assertDirectory(

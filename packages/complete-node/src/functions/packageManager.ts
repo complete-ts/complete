@@ -112,6 +112,19 @@ export async function getPackageManagerForProject(
 }
 
 /**
+ * Helper function to look at the lock files in a given directory in order to infer the package
+ * manager being used for the project. If no lock files are found, npm is returned.
+ *
+ * @throws If two or more lock files were found.
+ */
+export async function getPackageManagerForProjectOrDefault(
+  packageRoot: string,
+): Promise<PackageManager> {
+  const packageManager = await getPackageManagerForProject(packageRoot);
+  return packageManager ?? PackageManager.npm;
+}
+
+/**
  * Helper function to get the install command for a package manager as an array of arguments,
  * suitable for passing to a function that spawns a process. For example, the arguments for npm are:
  * `["npm", "install"]`
@@ -166,6 +179,18 @@ export function getPackageManagerPublishCommand(
   packageManager: PackageManager,
 ): string {
   return packageManager === PackageManager.bun ? "bun" : "npm";
+}
+
+/**
+ * Helper function to get the command to run a "package.json" script for a package manager as an
+ * array of arguments, suitable for passing to a function that spawns a process. For example, the
+ * arguments for npm and a script named "build" are: `["npm", "run", "build"]`
+ */
+export function getPackageManagerRunArgs(
+  packageManager: PackageManager,
+  scriptName: string,
+): readonly string[] {
+  return [packageManager, "run", scriptName];
 }
 
 /**

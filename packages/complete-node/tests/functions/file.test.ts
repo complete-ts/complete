@@ -1,15 +1,17 @@
-import { equal } from "node:assert/strict";
+import { equal, notEqual } from "node:assert/strict";
 import fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { describe, test } from "node:test";
 import {
   deleteFileOrDirectory,
+  getDirectoryHashSHA1,
   isDirectory,
   isFile,
   isFileSystemRootDirectory,
   isSubdirectoryOf,
   makeDirectory,
+  renameFileOrDirectory,
   touch,
 } from "../../src/functions/file.js";
 
@@ -81,6 +83,39 @@ describe("file operations", () => {
 
       await touch(filePath);
       equal(await isFile(filePath), true);
+    } finally {
+      await fs.rm(tempDir, {
+        force: true,
+        recursive: true,
+      });
+    }
+  });
+});
+
+describe("getDirectoryHashSHA1", () => {
+  test("should depend on the file paths and the file contents", async () => {
+    const tempDir = await fs.mkdtemp(path.join(os.tmpdir(), "complete-node-"));
+    try {
+      const directory1 = path.join(tempDir, "directory1");
+      const directory2 = path.join(tempDir, "directory2");
+      await makeDirectory(path.join(directory1, "nested"));
+      await makeDirectory(path.join(directory2, "nested"));
+      await fs.writeFile(path.join(directory1, "nested", "foo.txt"), "foo");
+      await fs.writeFile(path.join(directory2, "nested", "foo.txt"), "foo");
+
+      const hash1 = await getDirectoryHashSHA1(directory1);
+      equal(hash1.length, 40);
+      equal(hash1, await getDirectoryHashSHA1(directory2));
+
+      await fs.writeFile(path.join(directory2, "nested", "foo.txt"), "bar");
+      notEqual(hash1, await getDirectoryHashSHA1(directory2));
+
+      await fs.writeFile(path.join(directory2, "nested", "foo.txt"), "foo");
+      await renameFileOrDirectory(
+        path.join(directory2, "nested", "foo.txt"),
+        path.join(directory2, "nested", "bar.txt"),
+      );
+      notEqual(hash1, await getDirectoryHashSHA1(directory2));
     } finally {
       await fs.rm(tempDir, {
         force: true,

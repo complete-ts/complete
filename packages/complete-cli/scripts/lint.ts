@@ -16,8 +16,7 @@ await lintCommands(import.meta.dirname, [
   "tsc --noEmit --project ./scripts/tsconfig.json",
   "tsc --noEmit --project ./tests/tsconfig.json",
   "eslint",
-  // eslint-disable-next-line unicorn/prefer-top-level-await
-  ["checkGitIgnoreUpdates", checkGitIgnoreUpdates()],
+  ["checkGitIgnoreUpdates", checkGitIgnoreUpdates],
 ]);
 
 async function checkGitIgnoreUpdates() {
