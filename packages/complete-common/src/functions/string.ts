@@ -25,9 +25,12 @@ const FIRST_LETTER_CAPITALIZED_REGEX = /^\p{Lu}/v;
  */
 const EMOJI_REGEX = /\p{Extended_Pictographic}|[#*0-9]\u{FE0F}?\u{20E3}/v;
 
+const NON_PRINTABLE_EXCEPT_NEWLINE_AND_TAB_GLOBAL_REGEX = /[\p{C}--[\t\n]]/gv;
 const KEBAB_CASE_REGEX = /^[\da-z]+(?:-[\da-z]+)*$/v;
-const SEMANTIC_VERSION_REGEX =
+const SEMANTIC_VERSION_PREFIX_REGEX =
   /^v*(?<major>\d+)\.(?<minor>\d+)\.(?<patch>\d+)/v;
+const SEMANTIC_VERSION_STRICT_REGEX =
+  /^v?\d+\.\d+\.\d+(?:-[\d\-.A-Za-z]+)?(?:\+[\d\-.A-Za-z]+)?$/v;
 const WHITESPACE_REGEX = /\s/v;
 const WHITESPACE_GLOBAL_REGEX = /\s/gv;
 const TITLE_CASE_BOUNDARY_REGEX = /(?<=[\da-z])(?=[A-Z])/gv;
@@ -142,12 +145,13 @@ export function isLowerCase(string: string): boolean {
 }
 
 /**
- * Helper function to check if a given string is a valid Semantic Version.
+ * Helper function to check if a given string is a valid Semantic Version, like "1.2.3", "v1.2.3",
+ * "1.2.3-beta.1", or "1.2.3+build.5". The entire string must match.
  *
  * @see https://semver.org/
  */
 export function isSemanticVersion(versionString: string): boolean {
-  return SEMANTIC_VERSION_REGEX.test(versionString);
+  return SEMANTIC_VERSION_STRICT_REGEX.test(versionString);
 }
 
 /** Helper function to test if a string contains only uppercase ASCII letters (A through Z). */
@@ -174,8 +178,8 @@ export function kebabCaseToPascalCase(string: string): string {
 /**
  * Helper function to normalize a string. Specifically, this performs the following steps:
  *
- * - Removes any non-printable characters, if any.
  * - Normalizes all newlines to "\n".
+ * - Removes any non-printable characters other than newlines and tabs, if any.
  * - Normalizes all spaces to " ".
  * - Removes leading/trailing whitespace.
  *
@@ -185,12 +189,16 @@ export function kebabCaseToPascalCase(string: string): string {
 export function normalizeString(string: string): string {
   let sanitizedString = string;
 
-  sanitizedString = removeNonPrintableCharacters(sanitizedString);
-
   // Normalize newlines.
-  sanitizedString = sanitizedString.replaceAll("\n\r", "\n");
+  sanitizedString = sanitizedString.replaceAll("\r\n", "\n");
+  sanitizedString = sanitizedString.replaceAll("\r", "\n");
   sanitizedString = sanitizedString.replaceAll(/\p{Zl}/gv, "\n");
   sanitizedString = sanitizedString.replaceAll(/\p{Zp}/gv, "\n");
+
+  sanitizedString = sanitizedString.replaceAll(
+    NON_PRINTABLE_EXCEPT_NEWLINE_AND_TAB_GLOBAL_REGEX,
+    "",
+  );
 
   // Normalize spaces.
   sanitizedString = sanitizedString.replaceAll(/\p{Zs}/gv, " ");
@@ -210,7 +218,7 @@ export function normalizeString(string: string): string {
 export function parseSemanticVersion(
   versionString: string,
 ): SemanticVersion | undefined {
-  const match = SEMANTIC_VERSION_REGEX.exec(versionString);
+  const match = SEMANTIC_VERSION_PREFIX_REGEX.exec(versionString);
   if (match === null || match.groups === undefined) {
     return undefined;
   }

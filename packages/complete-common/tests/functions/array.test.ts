@@ -3,6 +3,7 @@ import { describe, test } from "node:test";
 import {
   arrayRemoveAllInPlace,
   filterAsync,
+  filterMap,
   filterMapAsync,
   isArray,
   isArrayBoolean,
@@ -114,5 +115,23 @@ describe("filterMapAsync", () => {
       return element % 2 === 0 ? element * 10 : undefined;
     });
     deepStrictEqual(result, [20, 40]);
+  });
+});
+
+describe("filterMap", () => {
+  test("should filter and map elements", () => {
+    const result = filterMap([1, 2, 3, 4], (element) =>
+      element % 2 === 0 ? element * 10 : undefined,
+    );
+    deepStrictEqual(result, [20, 40]);
+  });
+
+  test("should pass the index and the array to the predicate", () => {
+    const array = ["a", "b"];
+    const result = filterMap(array, (element, index, originalArray) => {
+      equal(originalArray, array);
+      return `${element}${index}`;
+    });
+    deepStrictEqual(result, ["a0", "b1"]);
   });
 });

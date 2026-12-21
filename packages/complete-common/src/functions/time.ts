@@ -4,6 +4,8 @@
  * @module
  */
 
+import { SECOND_IN_MILLISECONDS } from "../constants.js";
+
 /**
  * Helper function to get the number of elapsed seconds since a starting time.
  *
@@ -24,7 +26,18 @@ export function getElapsedSeconds(
 ): number {
   const endTime = Date.now();
   const elapsedMilliseconds = endTime - startTime;
-  const elapsedSeconds = elapsedMilliseconds / 1000;
+  const elapsedSeconds = elapsedMilliseconds / SECOND_IN_MILLISECONDS;
 
   return roundToInteger ? Math.floor(elapsedSeconds) : elapsedSeconds;
+}
+
+/**
+ * Helper function to sleep for a certain number of seconds.
+ *
+ * Under the hood, this uses promises with `setTimeout`.
+ */
+export async function sleep(seconds: number): Promise<void> {
+  await new Promise<void>((resolve) => {
+    setTimeout(resolve, seconds * SECOND_IN_MILLISECONDS);
+  });
 }

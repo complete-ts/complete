@@ -53,20 +53,19 @@ export function getWidenedObjectValue<T extends Record<string, unknown>>(
  * Helper function to get the values in an object that match an arbitrary condition. Similar to the
  * `Array.filter` method, but works for objects.
  *
- * This is efficient such that it avoids converting the object values into an array.
+ * Only the object's own enumerable properties are checked.
  */
 export function objectFilter<K extends PropertyKey, V>(
   object: ReadonlyRecord<K, V>,
-  predicate: (value: V) => boolean,
+  predicate: (value: V, key: K, object: ReadonlyRecord<K, V>) => boolean,
 ): readonly V[] {
   const array: V[] = [];
 
-  // eslint-disable-next-line complete/no-for-in
-  for (const key in object) {
-    const value = object[key];
-    const match = predicate(value);
+  for (const [key, value] of Object.entries(object)) {
+    // Type assertions are required because `Object.entries` widens the types.
+    const match = predicate(value as V, key as K, object);
     if (match) {
-      array.push(value);
+      array.push(value as V);
     }
   }
 
@@ -143,7 +142,14 @@ export function reverseObject<K extends PropertyKey, V extends PropertyKey>(
 
   for (const [key, value] of Object.entries(obj)) {
     // Type assertions are required because `Object.entries` widens the key type to a string.
-    reversed[value as V] = key as K;
+    const newKey = value as V;
+    if (newKey in reversed) {
+      throw new Error(
+        `Failed to reverse the object since it has a duplicate value: ${String(newKey)}`,
+      );
+    }
+
+    reversed[newKey] = key as K;
   }
 
   return reversed as ReadonlyRecord<V, K>;

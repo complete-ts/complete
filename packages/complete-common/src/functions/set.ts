@@ -32,12 +32,7 @@ export function combineSets<T>(
   ...sets: ReadonlyArray<ReadonlySet<T>>
 ): ReadonlySet<T> {
   const newSet = new Set<T>();
-  for (const set of sets) {
-    for (const value of set) {
-      newSet.add(value);
-    }
-  }
-
+  addSetsToSet(newSet, ...sets);
   return newSet;
 }
 

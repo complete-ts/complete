@@ -7,6 +7,7 @@ import {
   hasEmoji,
   isASCII,
   isKebabCase,
+  isSemanticVersion,
   normalizeString,
   parseSemanticVersion,
   removeLinesBetweenMarkers,
@@ -247,6 +248,42 @@ describe("normalizeString", () => {
 
   test("should not modify a normal string", () => {
     equal(normalizeString("foo bar"), "foo bar");
+  });
+
+  test("should normalize Windows newlines", () => {
+    equal(normalizeString("foo\r\nbar\r\nbaz"), "foo\nbar\nbaz");
+  });
+
+  test("should normalize carriage returns", () => {
+    equal(normalizeString("foo\rbar"), "foo\nbar");
+  });
+
+  test("should keep newlines and tabs", () => {
+    equal(normalizeString("foo\n\tbar"), "foo\n\tbar");
+  });
+});
+
+describe("isSemanticVersion", () => {
+  test("should return true for valid versions", () => {
+    equal(isSemanticVersion("1.2.3"), true);
+    equal(isSemanticVersion("v1.2.3"), true);
+    equal(isSemanticVersion("10.20.30"), true);
+    equal(isSemanticVersion("1.2.3-beta.1"), true);
+    equal(isSemanticVersion("1.2.3-rc-1"), true);
+    equal(isSemanticVersion("1.2.3+build.5"), true);
+    equal(isSemanticVersion("1.2.3-beta.1+build.5"), true);
+  });
+
+  test("should return false for invalid versions", () => {
+    equal(isSemanticVersion(""), false);
+    equal(isSemanticVersion("1.2"), false);
+    equal(isSemanticVersion("1.2.3.4"), false);
+    equal(isSemanticVersion("vv1.2.3"), false);
+    equal(isSemanticVersion("vvv1.2.3-garbage!!"), false);
+    equal(isSemanticVersion("1.2.3-"), false);
+    equal(isSemanticVersion("1.2.3 "), false);
+    equal(isSemanticVersion("^1.2.3"), false);
+    equal(isSemanticVersion("1.2.3_beta"), false);
   });
 });
 

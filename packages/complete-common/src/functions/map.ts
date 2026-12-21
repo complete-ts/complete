@@ -7,7 +7,7 @@
 
 /**
  * Helper function to get the values in a `Map` that match an arbitrary condition. Similar to the
- * `Array.map` method, but works for maps.
+ * `Array.filter` method, but works for maps.
  *
  * This is efficient such that it avoids converting the map values into an array.
  *
@@ -16,12 +16,12 @@
  */
 export function mapFilter<K, V>(
   map: ReadonlyMap<K, V>,
-  predicate: (value: V) => boolean,
+  predicate: (value: V, key: K, map: ReadonlyMap<K, V>) => boolean,
 ): readonly V[] {
   const array: V[] = [];
 
-  for (const value of map.values()) {
-    const match = predicate(value);
+  for (const [key, value] of map) {
+    const match = predicate(value, key, map);
     if (match) {
       array.push(value);
     }

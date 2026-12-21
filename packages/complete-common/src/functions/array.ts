@@ -173,12 +173,16 @@ export async function filterAsync<T>(
  */
 export function filterMap<OldT, NewT>(
   array: readonly OldT[],
-  predicate: (element: OldT) => NewT | undefined,
+  predicate: (
+    element: OldT,
+    index: number,
+    array: readonly OldT[],
+  ) => NewT | undefined,
 ): readonly NewT[] {
   const filteredArray: NewT[] = [];
 
-  for (const element of array) {
-    const newElement = predicate(element);
+  for (const [index, element] of array.entries()) {
+    const newElement = predicate(element, index, array);
     if (newElement !== undefined) {
       filteredArray.push(newElement);
     }
@@ -201,7 +205,7 @@ export function filterMap<OldT, NewT>(
  * This is the asynchronous version, which can be used like this:
  *
  * ```ts
- * const results = await asyncFilterMap(things, someFunc);
+ * const results = await filterMapAsync(things, someFunc);
  * ```
  *
  * (This is an abstraction around the `mapAsync` function.)
