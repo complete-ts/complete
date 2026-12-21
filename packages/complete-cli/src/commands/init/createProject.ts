@@ -3,7 +3,6 @@ import {
   assertArrayString,
   assertObject,
   filterMapAsync,
-  mapAsync,
 } from "complete-common";
 import {
   $q,
@@ -18,6 +17,7 @@ import {
   updatePackageJSONDependencies,
   writeFile,
 } from "complete-node";
+import { applyEdits, modify } from "jsonc-parser";
 import path from "node:path";
 import {
   ACTION_YML,
@@ -50,10 +50,12 @@ export async function createProject(
     path.join(projectPath, "package.json"),
   );
 
-  await copyStaticFiles(projectPath);
-  await copyDynamicFiles(projectName, authorName, projectPath);
-  await createBunConfig(projectPath);
-  await createPackageMetadataJSON(projectPath);
+  const createdFilePaths = [
+    ...(await copyStaticFiles(projectPath)),
+    ...(await copyDynamicFiles(projectName, authorName, projectPath)),
+    await createBunConfig(projectPath),
+    await createPackageMetadataJSON(projectPath),
+  ].filter((filePath) => filePath !== undefined);
 
   // There are no package manager lock files yet, so we have to pass "false" to this function.
   const updated = await updatePackageJSONDependencies(projectPath, false, true);
@@ -68,7 +70,10 @@ export async function createProject(
 
   await installNodeModules(projectPath, skipInstall);
   await updateCSpellConfigForAuthorName(authorName, projectPath);
-  await formatFiles(projectPath);
+  // Prettier needs the plugins from the installed dependencies.
+  if (!skipInstall) {
+    await formatFiles(projectPath, createdFilePaths);
+  }
 
   // Only make the initial commit once all of the files have been copied and formatted.
   await initGitRepository(projectPath, gitRemoteURL);
@@ -77,14 +82,16 @@ export async function createProject(
 }
 
 /** Copy static files, like "eslint.config.mjs", "tsconfig.json", etc. */
-async function copyStaticFiles(projectPath: string) {
+async function copyStaticFiles(
+  projectPath: string,
+): Promise<readonly string[]> {
   const templateFilePaths = await getFilePathsInDirectory(
     TEMPLATES_STATIC_DIR,
     "files",
     true,
   );
 
-  await mapAsync(templateFilePaths, async (templateFilePath) => {
+  return await filterMapAsync(templateFilePaths, async (templateFilePath) => {
     const relativeTemplateFilePath = path.relative(
       TEMPLATES_STATIC_DIR,
       templateFilePath,
@@ -100,11 +107,12 @@ async function copyStaticFiles(projectPath: string) {
 
     const projectFileExists = await exists(projectFilePath);
     if (projectFileExists) {
-      return;
+      return undefined;
     }
 
     await makeDirectory(path.dirname(projectFilePath));
     await copyFileOrDirectory(templateFilePath, projectFilePath);
+    return projectFilePath;
   });
 }
 
@@ -113,7 +121,9 @@ async function copyDynamicFiles(
   projectName: string,
   authorName: string,
   projectPath: string,
-) {
+): Promise<ReadonlyArray<string | undefined>> {
+  const createdFilePaths: Array<string | undefined> = [];
+
   // `.github/actions/setup/action.yml`
   {
     const template = await readFile(ACTION_YML_TEMPLATE_PATH);
@@ -124,7 +134,7 @@ async function copyDynamicFiles(
       "setup",
       ACTION_YML,
     );
-    await writeNewFile(destinationPath, template);
+    createdFilePaths.push(await writeNewFile(destinationPath, template));
   }
 
   // `.gitignore`
@@ -148,7 +158,7 @@ async function copyDynamicFiles(
     const gitignore = gitIgnoreHeader + template + "\n" + nodeGitIgnore;
 
     const destinationPath = path.join(projectPath, ".gitignore");
-    await writeNewFile(destinationPath, gitignore);
+    createdFilePaths.push(await writeNewFile(destinationPath, gitignore));
   }
 
   // `package.json`
@@ -171,9 +181,11 @@ async function copyDynamicFiles(
     }
 
     const destinationPath = path.join(projectPath, "package.json");
-    await writeNewFile(
-      destinationPath,
-      `${JSON.stringify(packageJSON, undefined, 2)}\n`,
+    createdFilePaths.push(
+      await writeNewFile(
+        destinationPath,
+        `${JSON.stringify(packageJSON, undefined, 2)}\n`,
+      ),
     );
   }
 
@@ -186,43 +198,55 @@ async function copyDynamicFiles(
     // reason.
     const readmeMD = template.replaceAll("PROJECT-NAME", projectName);
     const destinationPath = path.join(projectPath, "README.md");
-    await writeNewFile(destinationPath, readmeMD);
+    createdFilePaths.push(await writeNewFile(destinationPath, readmeMD));
   }
+
+  return createdFilePaths;
 }
 
-async function createBunConfig(projectPath: string) {
+async function createBunConfig(
+  projectPath: string,
+): Promise<string | undefined> {
   const bunfig = "[install]\nexact = true\n";
   const bunfigPath = path.join(projectPath, "bunfig.toml");
-  await writeNewFile(bunfigPath, bunfig);
+  return await writeNewFile(bunfigPath, bunfig);
 }
 
-async function createPackageMetadataJSON(projectPath: string) {
+async function createPackageMetadataJSON(
+  projectPath: string,
+): Promise<string | undefined> {
   if (LOCKED_DEPENDENCIES.length === 0) {
-    return;
+    return undefined;
   }
 
   const packageMetadataPath = path.join(projectPath, PACKAGE_METADATA_JSON);
   const packageMetadataExists = await exists(packageMetadataPath);
-  if (packageMetadataExists) {
-    return;
-  }
-
-  await writePackageMetadataDependencyLocks(
-    projectPath,
-    "devDependencies",
-    LOCKED_DEPENDENCIES,
-  );
+  return packageMetadataExists
+    ? undefined
+    : await writePackageMetadataDependencyLocks(
+        projectPath,
+        "devDependencies",
+        LOCKED_DEPENDENCIES,
+      );
 }
 
-/** Writes the file only if nothing exists at the path, so that existing user files are kept. */
-async function writeNewFile(filePath: string, contents: string) {
+/**
+ * Writes the file only if nothing exists at the path, so that existing user files are kept.
+ *
+ * @returns The path of the file if it was written.
+ */
+async function writeNewFile(
+  filePath: string,
+  contents: string,
+): Promise<string | undefined> {
   const fileExists = await exists(filePath);
   if (fileExists) {
-    return;
+    return undefined;
   }
 
   await makeDirectory(path.dirname(filePath));
   await writeFile(filePath, contents);
+  return filePath;
 }
 
 async function installNodeModules(projectPath: string, skipInstall: boolean) {
@@ -245,12 +269,13 @@ async function installNodeModules(projectPath: string, skipInstall: boolean) {
   }
 }
 
-async function formatFiles(projectPath: string) {
+/** Only the files that were created or changed are formatted, so that user files are kept as-is. */
+async function formatFiles(projectPath: string, filePaths: readonly string[]) {
   const $$q = $q({ cwd: projectPath });
 
   // Execa does not work properly with Bun in this context. Invoking `bunx` directly fixes the
   // problem.
-  await $$q`bunx prettier --write .`;
+  await $$q`bunx prettier --write --ignore-unknown ${filePaths}`;
 }
 
 async function updateCSpellConfigForAuthorName(
@@ -285,6 +310,7 @@ async function addWordsToCSpellConfig(
 ) {
   const cSpellConfigPath = path.join(projectPath, "cspell.config.jsonc");
 
+  const cSpellConfigText = await readFile(cSpellConfigPath);
   const config = await getJSONC(cSpellConfigPath);
   assertObject(
     config,
@@ -297,7 +323,11 @@ async function addWordsToCSpellConfig(
     'Failed to parse the "words" array in the "cspell.config.jsonc" file.',
   );
 
-  config["words"] = [...words, ...newWords];
-  const newFileContents = JSON.stringify(config, undefined, 2);
-  await writeFile(cSpellConfigPath, newFileContents);
+  const edits = modify(cSpellConfigText, ["words"], [...words, ...newWords], {
+    formattingOptions: {
+      tabSize: 2,
+      insertSpaces: true,
+    },
+  });
+  await writeFile(cSpellConfigPath, applyEdits(cSpellConfigText, edits));
 }
