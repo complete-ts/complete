@@ -4,7 +4,7 @@ import {
   isSpecialComment,
 } from "./comments.js";
 import type { List } from "./list.js";
-import { ListKind, getAdjustedList, reachedNewList } from "./list.js";
+import { ListKind, advanceList } from "./list.js";
 import { hasURL } from "./utils.js";
 
 /**
@@ -145,16 +145,12 @@ function formatLine(
   // Handle lists. (JSDoc tags also count as lists.)
   const previousLineEndedInColon =
     previousLine !== undefined && previousLine.trimEnd().endsWith(":");
-  const list = getAdjustedList(
+  const { list, insideList } = advanceList(
     line,
-    previousLineWasBlank,
-    previousLineEndedInColon,
+    previousLine,
     state.insideList,
   );
-  if (reachedNewList(state.insideList, list)) {
-    // Keep track that we have begun a list (or a new sub-list).
-    state.insideList = list;
-  }
+  state.insideList = insideList;
 
   // Lists and some other specific text elements indicate that we should always insert a new line,
   // even if the text has no wrapped to the end of the ruler yet.

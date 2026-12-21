@@ -1,9 +1,24 @@
-import { AST_NODE_TYPES, ESLintUtils } from "@typescript-eslint/utils";
-import { getTypeName } from "../typeUtils.js";
-import { createRule } from "../utils.js";
+import { getConstrainedTypeAtLocation } from "@typescript-eslint/type-utils";
+import { ESLintUtils } from "@typescript-eslint/utils";
+import { getCollection } from "../typeUtils.js";
+import { createRule, getForOfMethodCall } from "../utils.js";
 
 type Options = [];
 type MessageIds = "noExplicitMap" | "noExplicitSet";
+
+const EXPLICIT_ITERATION = {
+  map: {
+    messageId: "noExplicitMap",
+    explicitMethodName: "entries",
+  },
+  set: {
+    messageId: "noExplicitSet",
+    explicitMethodName: "values",
+  },
+} as const satisfies Record<
+  "map" | "set",
+  { messageId: MessageIds; explicitMethodName: string }
+>;
 
 export const noExplicitMapSetLoops = createRule<Options, MessageIds>({
   name: "no-explicit-map-set-loops",
@@ -28,65 +43,31 @@ export const noExplicitMapSetLoops = createRule<Options, MessageIds>({
 
     return {
       ForOfStatement(node) {
-        const callExpression = node.right;
-        if (callExpression.type !== AST_NODE_TYPES.CallExpression) {
+        const forOfMethodCall = getForOfMethodCall(node);
+        if (forOfMethodCall === undefined) {
           return;
         }
 
-        const memberExpression = callExpression.callee;
-        if (memberExpression.type !== AST_NODE_TYPES.MemberExpression) {
+        const { object, property, methodName } = forOfMethodCall;
+        const type = getConstrainedTypeAtLocation(parserServices, object);
+        const collection = getCollection(type);
+        if (collection === undefined || collection.kind === "array") {
           return;
         }
 
-        const potentialMapOrSet = memberExpression.object;
-        const potentialMapOrSetType =
-          parserServices.getTypeAtLocation(potentialMapOrSet);
-
-        const potentialMapOrSetName = getTypeName(potentialMapOrSetType);
-        if (potentialMapOrSetName === undefined) {
+        const { messageId, explicitMethodName } =
+          EXPLICIT_ITERATION[collection.kind];
+        if (methodName !== explicitMethodName) {
           return;
         }
-
-        const typeTuple = getTypeTuple(potentialMapOrSetName);
-        if (typeTuple === undefined) {
-          return;
-        }
-        const [messageId, expectedMethodName] = typeTuple;
-
-        const methodIdentifier = memberExpression.property;
-        if (methodIdentifier.type !== AST_NODE_TYPES.Identifier) {
-          return;
-        }
-
-        const methodName = methodIdentifier.name;
-        if (methodName !== expectedMethodName) {
-          return;
-        }
-
-        const callExpressionEnd = callExpression.range[1];
-        const replacementStart =
-          callExpressionEnd - `.${expectedMethodName}()`.length;
-        const replacementEnd = callExpressionEnd;
 
         context.report({
-          loc: methodIdentifier.loc,
+          loc: property.loc,
           messageId,
           fix: (fixer) =>
-            fixer.replaceTextRange([replacementStart, replacementEnd], ""),
+            fixer.replaceText(node.right, context.sourceCode.getText(object)),
         });
       },
     };
   },
 });
-
-function getTypeTuple(
-  typeName: string,
-): [messageId: MessageIds, expectedMethodName: string] | undefined {
-  if (typeName === "Map" || typeName === "ReadonlyMap") {
-    return ["noExplicitMap", "entries"];
-  }
-
-  return typeName === "Set" || typeName === "ReadonlySet"
-    ? ["noExplicitSet", "values"]
-    : undefined;
-}

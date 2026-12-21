@@ -152,6 +152,115 @@ for (const element of myArray) {}
   `,
 });
 
+invalid.push({
+  name: "Explicit iteration over array with spacing",
+  code: `
+const myArray = [1, 2, 3];
+for (const element of myArray .values( )) {}
+  `,
+  errors: [{ messageId: "noExplicitArray" }],
+  output: `
+const myArray = [1, 2, 3];
+for (const element of myArray) {}
+  `,
+});
+
+invalid.push({
+  name: "Explicit iteration over array with optional chaining",
+  code: `
+const myArray = [1, 2, 3];
+for (const element of myArray?.values()) {}
+  `,
+  errors: [{ messageId: "noExplicitArray" }],
+  output: `
+const myArray = [1, 2, 3];
+for (const element of myArray) {}
+  `,
+});
+
+invalid.push({
+  name: "Explicit iteration over array class property",
+  code: `
+class Foo {
+  myArray = [1, 2, 3];
+
+  bar() {
+    for (const element of this.myArray.values()) {}
+  }
+}
+  `,
+  errors: [{ messageId: "noExplicitArray" }],
+  output: `
+class Foo {
+  myArray = [1, 2, 3];
+
+  bar() {
+    for (const element of this.myArray) {}
+  }
+}
+  `,
+});
+
+invalid.push({
+  name: "Explicit iteration over tuple",
+  code: `
+declare const myTuple: [number, string];
+for (const element of myTuple.values()) {}
+  `,
+  errors: [{ messageId: "noExplicitArray" }],
+  output: `
+declare const myTuple: [number, string];
+for (const element of myTuple) {}
+  `,
+});
+
+invalid.push({
+  name: "Explicit iteration over generic array",
+  code: `
+function foo<T extends number[]>(myArray: T) {
+  for (const element of myArray.values()) {}
+}
+  `,
+  errors: [{ messageId: "noExplicitArray" }],
+  output: `
+function foo<T extends number[]>(myArray: T) {
+  for (const element of myArray) {}
+}
+  `,
+});
+
+valid.push({
+  name: "Iterating over a computed method",
+  code: `
+declare const myArray: number[];
+declare const values: "values";
+for (const element of myArray[values]()) {}
+  `,
+});
+
+invalid.push({
+  name: "Using Object.values with a class property",
+  code: `
+class Foo {
+  myArray = [1, 2, 3];
+
+  bar() {
+    for (const element of Object.values(this.myArray)) {}
+  }
+}
+  `,
+  errors: [{ messageId: "noExplicitArray" }],
+  output: `
+class Foo {
+  myArray = [1, 2, 3];
+
+  bar() {
+    for (const element of this.myArray) {}
+  }
+}
+  `,
+});
+
 ruleTester.run("no-explicit-array-loops", noExplicitArrayLoops, {
   valid,
   invalid,

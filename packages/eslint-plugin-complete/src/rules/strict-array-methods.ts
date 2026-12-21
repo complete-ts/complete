@@ -1,7 +1,13 @@
+import { getConstrainedTypeAtLocation } from "@typescript-eslint/type-utils";
 import type { TSESTree } from "@typescript-eslint/utils";
-import { AST_NODE_TYPES, ESLintUtils } from "@typescript-eslint/utils";
-import { getTypeName } from "../typeUtils.js";
-import { createRule } from "../utils.js";
+import { ESLintUtils } from "@typescript-eslint/utils";
+import { isTypeFlagSet, unionConstituents } from "ts-api-utils";
+import ts from "typescript";
+import {
+  getReturnTypes,
+  isTypeArrayTupleTypeOrUnionOfArrayTupleTypes,
+} from "../typeUtils.js";
+import { createRule, getStaticMemberCall } from "../utils.js";
 
 const ARRAY_METHODS_WITH_BOOLEAN_FUNCTIONS: ReadonlySet<string> = new Set([
   "every",
@@ -31,29 +37,26 @@ export const strictArrayMethods = createRule({
   },
   create(context) {
     const parserServices = ESLintUtils.getParserServices(context);
+    const checker = parserServices.program.getTypeChecker();
 
     function isArrayMethodInvocationWithBooleanFunction(
       node: TSESTree.CallExpression,
     ): boolean {
-      const { callee } = node;
-      if (callee.type !== AST_NODE_TYPES.MemberExpression) {
+      const staticMemberCall = getStaticMemberCall(node);
+      if (
+        staticMemberCall === undefined
+        || !ARRAY_METHODS_WITH_BOOLEAN_FUNCTIONS.has(
+          staticMemberCall.methodName,
+        )
+      ) {
         return false;
       }
 
-      const type = parserServices.getTypeAtLocation(callee.object);
-
-      const typeName = getTypeName(type);
-      if (typeName !== "Array" && typeName !== "ReadonlyArray") {
-        return false;
-      }
-
-      const { property } = callee;
-      if (property.type !== AST_NODE_TYPES.Identifier) {
-        return false;
-      }
-
-      const methodName = property.name;
-      return ARRAY_METHODS_WITH_BOOLEAN_FUNCTIONS.has(methodName);
+      const type = getConstrainedTypeAtLocation(
+        parserServices,
+        staticMemberCall.object,
+      );
+      return isTypeArrayTupleTypeOrUnionOfArrayTupleTypes(type, checker);
     }
 
     function firstArgumentHasBooleanReturnType(
@@ -64,25 +67,15 @@ export const strictArrayMethods = createRule({
         return false;
       }
 
-      const type = parserServices.getTypeAtLocation(argument);
-      const callSignatures = type.getCallSignatures();
-      if (callSignatures.length === 0) {
-        return false;
-      }
-
-      for (const callSignature of callSignatures) {
-        const returnType = callSignature.getReturnType();
-        const returnTypeName = getTypeName(returnType);
-        if (
-          returnTypeName !== "boolean"
-          && returnTypeName !== "true"
-          && returnTypeName !== "false"
-        ) {
-          return false;
-        }
-      }
-
-      return true;
+      const returnTypes = getReturnTypes(parserServices, argument);
+      return (
+        returnTypes.length > 0
+        && returnTypes.every((returnType) =>
+          unionConstituents(returnType).every((t) =>
+            isTypeFlagSet(t, ts.TypeFlags.BooleanLike),
+          ),
+        )
+      );
     }
 
     return {

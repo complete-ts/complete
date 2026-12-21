@@ -1,5 +1,5 @@
 import { AST_NODE_TYPES } from "@typescript-eslint/utils";
-import { createRule } from "../utils.js";
+import { createRule, getStaticMemberCall } from "../utils.js";
 
 export const preferPathResolve = createRule({
   name: "prefer-path-resolve",
@@ -20,27 +20,16 @@ export const preferPathResolve = createRule({
   create(context) {
     return {
       CallExpression(node) {
-        // Check for "path.join".
-        const { callee } = node;
-        if (callee.type !== AST_NODE_TYPES.MemberExpression) {
-          return;
-        }
-
-        const { object } = callee;
+        const staticMemberCall = getStaticMemberCall(node);
         if (
-          object.type !== AST_NODE_TYPES.Identifier
-          || object.name !== "path"
+          staticMemberCall === undefined
+          || staticMemberCall.object.type !== AST_NODE_TYPES.Identifier
+          || staticMemberCall.object.name !== "path"
+          || staticMemberCall.methodName !== "join"
         ) {
           return;
         }
-
-        const { property } = callee;
-        if (
-          property.type !== AST_NODE_TYPES.Identifier
-          || property.name !== "join"
-        ) {
-          return;
-        }
+        const { property } = staticMemberCall;
 
         // Check if any argument is "..".
         const hasParentDirectorySegment = node.arguments.some(

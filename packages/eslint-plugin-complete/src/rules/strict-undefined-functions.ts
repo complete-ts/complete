@@ -1,6 +1,6 @@
 import { ESLintUtils } from "@typescript-eslint/utils";
-import { unionConstituents } from "ts-api-utils";
-import { getTypeName } from "../typeUtils.js";
+import ts from "typescript";
+import { getReturnTypes, isTypeFlagSetInUnion } from "../typeUtils.js";
 import { createRule, getParentFunction } from "../utils.js";
 
 export type Options = [];
@@ -19,7 +19,7 @@ export const strictUndefinedFunctions = createRule<Options, MessageIds>({
     schema: [],
     messages: {
       mismatchedReturnType:
-        "You must explicitly return `undefined` in in functions that can return `undefined`.",
+        "You must explicitly return `undefined` in functions that can return `undefined`.",
     },
   },
   create(context) {
@@ -36,19 +36,15 @@ export const strictUndefinedFunctions = createRule<Options, MessageIds>({
           return;
         }
 
-        const type = parserServices.getTypeAtLocation(parentFunction);
-        const signatures = type.getCallSignatures();
-        for (const signature of signatures) {
-          const returnType = signature.getReturnType();
-          for (const t of unionConstituents(returnType)) {
-            const typeName = getTypeName(t);
-            if (typeName === "undefined") {
-              context.report({
-                loc: node.loc,
-                messageId: "mismatchedReturnType",
-              });
-            }
-          }
+        const returnTypes = getReturnTypes(parserServices, parentFunction);
+        const canReturnUndefined = returnTypes.some((returnType) =>
+          isTypeFlagSetInUnion(returnType, ts.TypeFlags.Undefined),
+        );
+        if (canReturnUndefined) {
+          context.report({
+            loc: node.loc,
+            messageId: "mismatchedReturnType",
+          });
         }
       },
     };

@@ -1,8 +1,12 @@
 import type { TSESTree } from "@typescript-eslint/utils";
 import { ESLintUtils } from "@typescript-eslint/utils";
 import { unionConstituents } from "ts-api-utils";
-import type { MutableCollectionKind } from "../typeUtils.js";
-import { getMutableCollectionKind, getRealType } from "../typeUtils.js";
+import type { CollectionKind } from "../typeUtils.js";
+import {
+  getMutableCollectionKind,
+  getRealType,
+  getReturnTypes,
+} from "../typeUtils.js";
 import { createRule } from "../utils.js";
 
 type Options = [];
@@ -12,7 +16,7 @@ const MESSAGE_IDS = {
   array: "mutableArray",
   map: "mutableMap",
   set: "mutableSet",
-} as const satisfies Record<MutableCollectionKind, MessageIds>;
+} as const satisfies Record<CollectionKind, MessageIds>;
 
 export const noMutableReturn = createRule<Options, MessageIds>({
   name: "no-mutable-return",
@@ -40,10 +44,7 @@ export const noMutableReturn = createRule<Options, MessageIds>({
     function checkReturnType(
       node: TSESTree.FunctionDeclaration | TSESTree.FunctionExpression,
     ) {
-      const type = parserServices.getTypeAtLocation(node);
-      const signatures = type.getCallSignatures();
-      for (const signature of signatures) {
-        const returnType = signature.getReturnType();
+      for (const returnType of getReturnTypes(parserServices, node)) {
         const realReturnType = getRealType(parserServices.program, returnType);
 
         for (const t of unionConstituents(realReturnType)) {

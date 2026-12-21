@@ -1,7 +1,6 @@
 import type { TSESTree } from "@typescript-eslint/utils";
 import { AST_NODE_TYPES } from "@typescript-eslint/utils";
-import { isFirstLetterCapitalized } from "../completeCommon.js";
-import { createRule } from "../utils.js";
+import { createRule, getCapitalizedConstDeclarators } from "../utils.js";
 
 export type Options = [];
 export type MessageIds = "noConstAssertion";
@@ -31,19 +30,7 @@ export const requireCapitalConstAssertions = createRule<Options, MessageIds>({
   },
   create: (context) => ({
     VariableDeclaration(node) {
-      if (node.kind !== "const") {
-        return;
-      }
-
-      for (const declaration of node.declarations) {
-        const { id } = declaration;
-        if (
-          id.type !== AST_NODE_TYPES.Identifier
-          || !isFirstLetterCapitalized(id.name)
-        ) {
-          continue;
-        }
-
+      for (const declaration of getCapitalizedConstDeclarators(node)) {
         const { init } = declaration;
         if (
           init === null

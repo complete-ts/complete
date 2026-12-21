@@ -35,6 +35,32 @@ export enum ListKind {
 }
 
 /**
+ * Gets the list that the line is an element of, if any, along with the list that the subsequent
+ * lines are inside of.
+ */
+export function advanceList(
+  line: string,
+  previousLine: string | undefined,
+  insideList: List | undefined,
+): { readonly list: List | undefined; readonly insideList: List | undefined } {
+  const previousLineWasBlank =
+    previousLine === undefined || previousLine.trim() === "";
+  const previousLineEndedInColon =
+    previousLine !== undefined && previousLine.trimEnd().endsWith(":");
+  const list = getAdjustedList(
+    line,
+    previousLineWasBlank,
+    previousLineEndedInColon,
+    insideList,
+  );
+
+  return {
+    list,
+    insideList: reachedNewList(insideList, list) ? list : insideList,
+  };
+}
+
+/**
  * When using the `getList` function, the returned list may not be accurate if this is a line that
  * is continuing from the previous line. For example:
  *
@@ -46,7 +72,7 @@ export enum ListKind {
  * Here, "43. " is incorrectly interpreted as the beginning of a list. In order to work around this
  * problem, use the `getAdjustedList` function instead.
  */
-export function getAdjustedList(
+function getAdjustedList(
   line: string,
   previousLineWasBlank: boolean,
   previousLineEndedInColon: boolean,
@@ -181,7 +207,7 @@ function getJSDocTagName(text: string): string | undefined {
 /**
  * When iterating over lines of text, by default, we want to keep the existing list object, if any.
  */
-export function reachedNewList(
+function reachedNewList(
   insideList: List | undefined,
   list: List | undefined,
 ): boolean {

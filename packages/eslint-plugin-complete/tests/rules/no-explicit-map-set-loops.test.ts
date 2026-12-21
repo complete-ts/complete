@@ -86,5 +86,50 @@ const MY_SET: ReadonlySet<string> = new Set();
 for (const value of MY_SET) {}
       `,
     },
+    {
+      code: `
+const myMap = new Map<string, string>();
+for (const [key, value] of myMap .entries( )) {}
+      `,
+      errors: [{ messageId: "noExplicitMap" }],
+      output: `
+const myMap = new Map<string, string>();
+for (const [key, value] of myMap) {}
+      `,
+    },
+    {
+      code: `
+class Foo {
+  mySet = new Set<string>();
+
+  bar() {
+    for (const value of this.mySet.values()) {}
+  }
+}
+      `,
+      errors: [{ messageId: "noExplicitSet" }],
+      output: `
+class Foo {
+  mySet = new Set<string>();
+
+  bar() {
+    for (const value of this.mySet) {}
+  }
+}
+      `,
+    },
+    {
+      code: `
+function foo<T extends Map<string, string>>(myMap: T) {
+  for (const [key, value] of myMap.entries()) {}
+}
+      `,
+      errors: [{ messageId: "noExplicitMap" }],
+      output: `
+function foo<T extends Map<string, string>>(myMap: T) {
+  for (const [key, value] of myMap) {}
+}
+      `,
+    },
   ],
 });

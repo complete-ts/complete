@@ -1,9 +1,12 @@
 import { getConstrainedTypeAtLocation } from "@typescript-eslint/type-utils";
 import type { TSESTree } from "@typescript-eslint/utils";
 import { AST_NODE_TYPES, ESLintUtils } from "@typescript-eslint/utils";
-import type { RuleFix } from "@typescript-eslint/utils/ts-eslint";
 import { isTypeArrayTupleTypeOrUnionOfArrayTupleTypes } from "../typeUtils.js";
-import { createRule } from "../utils.js";
+import {
+  createRule,
+  getForOfMethodCall,
+  getStaticMemberCall,
+} from "../utils.js";
 
 export type Options = [];
 export type MessageIds = "noExplicitArray";
@@ -28,130 +31,74 @@ export const noExplicitArrayLoops = createRule<Options, MessageIds>({
     const parserServices = ESLintUtils.getParserServices(context);
     const checker = parserServices.program.getTypeChecker();
 
-    /** Checks for `array.values()`. */
-    function checkArrayValuesForm(node: TSESTree.ForOfStatement) {
-      const callExpression = node.right;
-      if (callExpression.type !== AST_NODE_TYPES.CallExpression) {
-        return;
-      }
-
-      const memberExpression = callExpression.callee;
-      if (
-        memberExpression.type !== AST_NODE_TYPES.MemberExpression
-        || memberExpression.object.type !== AST_NODE_TYPES.Identifier
-      ) {
-        return;
-      }
-
-      const potentialArrayType = getConstrainedTypeAtLocation(
-        parserServices,
-        memberExpression.object,
-      );
-      if (
-        !isTypeArrayTupleTypeOrUnionOfArrayTupleTypes(
-          potentialArrayType,
-          checker,
-        )
-      ) {
-        return;
-      }
-
-      const methodIdentifier = memberExpression.property;
-      if (methodIdentifier.type !== AST_NODE_TYPES.Identifier) {
-        return;
-      }
-
-      const methodName = methodIdentifier.name;
-      if (methodName !== "values") {
-        return;
-      }
-
-      const callExpressionEnd = callExpression.range[1];
-      const replacementStart = callExpressionEnd - ".values()".length;
-      const replacementEnd = callExpressionEnd;
-
-      context.report({
-        loc: methodIdentifier.loc,
-        messageId: "noExplicitArray",
-        fix: (fixer) =>
-          fixer.replaceTextRange([replacementStart, replacementEnd], ""),
-      });
+    function isArray(node: TSESTree.Node): boolean {
+      const type = getConstrainedTypeAtLocation(parserServices, node);
+      return isTypeArrayTupleTypeOrUnionOfArrayTupleTypes(type, checker);
     }
 
-    /** Checks for `Object.values(array)`. */
-    function checkObjectValuesForm(node: TSESTree.ForOfStatement) {
-      const callExpression = node.right;
-      if (callExpression.type !== AST_NODE_TYPES.CallExpression) {
-        return;
-      }
-
-      const memberExpression = callExpression.callee;
-      if (
-        memberExpression.type !== AST_NODE_TYPES.MemberExpression
-        || memberExpression.object.type !== AST_NODE_TYPES.Identifier
-        || memberExpression.object.name !== "Object"
-      ) {
-        return;
-      }
-
-      const methodIdentifier = memberExpression.property;
-      if (methodIdentifier.type !== AST_NODE_TYPES.Identifier) {
-        return;
-      }
-
-      const methodName = methodIdentifier.name;
-      if (methodName !== "values") {
-        return;
-      }
-
-      const firstArgument = callExpression.arguments[0];
-      if (
-        firstArgument === undefined
-        || firstArgument.type !== AST_NODE_TYPES.Identifier
-      ) {
-        return;
-      }
-
-      const potentialArrayType = getConstrainedTypeAtLocation(
-        parserServices,
-        firstArgument,
-      );
-      if (
-        !isTypeArrayTupleTypeOrUnionOfArrayTupleTypes(
-          potentialArrayType,
-          checker,
-        )
-      ) {
-        return;
-      }
-
-      const [callExpressionStart, callExpressionEnd] = callExpression.range;
-      const firstReplacementStart = callExpressionStart;
-      const firstReplacementEnd = callExpressionStart + "Object.values(".length;
-      const secondReplacementStart = callExpressionEnd - ")".length;
-      const secondReplacementEnd = callExpressionEnd;
-
+    function report(
+      node: TSESTree.ForOfStatement,
+      property: TSESTree.Identifier,
+      array: TSESTree.Node,
+    ) {
       context.report({
-        loc: methodIdentifier.loc,
+        loc: property.loc,
         messageId: "noExplicitArray",
-        fix: (fixer): readonly RuleFix[] => [
-          fixer.replaceTextRange(
-            [firstReplacementStart, firstReplacementEnd],
-            "",
-          ),
-          fixer.replaceTextRange(
-            [secondReplacementStart, secondReplacementEnd],
-            "",
-          ),
-        ],
+        fix: (fixer) =>
+          fixer.replaceText(node.right, context.sourceCode.getText(array)),
       });
     }
 
     return {
       ForOfStatement(node) {
-        checkObjectValuesForm(node);
-        checkArrayValuesForm(node);
+        const forOfMethodCall = getForOfMethodCall(node);
+        if (forOfMethodCall?.methodName === "values") {
+          const { object, property } = forOfMethodCall;
+          if (isArray(object)) {
+            report(node, property, object);
+          }
+          return;
+        }
+
+        const objectValuesArgument = getObjectValuesArgument(node);
+        if (objectValuesArgument === undefined) {
+          return;
+        }
+
+        const { argument, property } = objectValuesArgument;
+        if (isArray(argument)) {
+          report(node, property, argument);
+        }
       },
     };
   },
 });
+
+/** Matches `for (const x of Object.values(foo))`. */
+function getObjectValuesArgument(node: TSESTree.ForOfStatement):
+  | {
+      readonly argument: TSESTree.Expression;
+      readonly property: TSESTree.Identifier;
+    }
+  | undefined {
+  const staticMemberCall = getStaticMemberCall(node.right);
+  if (
+    staticMemberCall === undefined
+    || staticMemberCall.object.type !== AST_NODE_TYPES.Identifier
+    || staticMemberCall.object.name !== "Object"
+    || staticMemberCall.methodName !== "values"
+  ) {
+    return undefined;
+  }
+
+  const { arguments: callArguments } = staticMemberCall.callExpression;
+  const [argument] = callArguments;
+  return argument === undefined
+    || callArguments.length > 1
+    || argument.type === AST_NODE_TYPES.SpreadElement
+    ? undefined
+    : {
+        argument,
+        property: staticMemberCall.property,
+      };
+}

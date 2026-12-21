@@ -6,8 +6,8 @@ import {
   unionConstituents,
 } from "ts-api-utils";
 import ts from "typescript";
-import { checkPropertyOrder, getPropertyName } from "../sortProperties.js";
-import { createRule } from "../utils.js";
+import { checkPropertyOrder } from "../sortProperties.js";
+import { createRule, getPropertyName } from "../utils.js";
 
 type Options = [];
 type MessageIds = "incorrectAlphabeticalOrder" | "incorrectDeclaredTypeOrder";

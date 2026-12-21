@@ -5,6 +5,12 @@ ruleTester.run("prefer-path-resolve", preferPathResolve, {
   valid: [
     {
       code: `
+const join = "join";
+path[join]("..");
+      `,
+    },
+    {
+      code: `
 path.join("foo", "bar");
       `,
     },

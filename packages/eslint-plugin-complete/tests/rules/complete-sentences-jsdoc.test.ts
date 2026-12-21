@@ -203,6 +203,48 @@ invalid.push({
   errors: [{ messageId: "missingCapital" }],
 });
 
+invalid.push({
+  name: "Multi-line comment with an incomplete sentence between two code blocks",
+  code: `
+/**
+ * For example:
+ *
+ * \`\`\`ts
+ * foo();
+ * \`\`\`
+ *
+ * this is an incomplete sentence.
+ *
+ * \`\`\`ts
+ * bar();
+ * \`\`\`
+ */
+  `,
+  errors: [{ messageId: "missingCapital" }],
+});
+
+valid.push({
+  name: "Single-line comment with two inline code spans",
+  code: `
+/** The \`foo\` function is faster than the \`bar\` function. */
+  `,
+});
+
+invalid.push({
+  name: "Single-line comment with an incomplete sentence between two inline code spans",
+  code: `
+/** Call \`foo\` first. then call \`bar\`. */
+  `,
+  errors: [
+    {
+      messageId: "missingCapital",
+      line: 2,
+      column: 23,
+      endColumn: 39,
+    },
+  ],
+});
+
 valid.push({
   name: "Multi-line comment with a colon and bullet points",
   code: `

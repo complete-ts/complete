@@ -1,8 +1,11 @@
 import type { TSESTree } from "@typescript-eslint/utils";
 import { AST_NODE_TYPES, ESLintUtils } from "@typescript-eslint/utils";
 import ts from "typescript";
-import { getSignatureDeclaration } from "../typeUtils.js";
-import { createRule } from "../utils.js";
+import {
+  getResolvedSignatureAndDeclaration,
+  isThisParameter,
+} from "../typeUtils.js";
+import { createRule, getStaticMemberCall } from "../utils.js";
 
 export type Options = [];
 export type MessageIds = "noArgument";
@@ -44,20 +47,18 @@ export const requireVariadicFunctionArgument = createRule<Options, MessageIds>({
 
     return {
       CallExpression(node) {
-        const tsNode = parserServices.esTreeNodeToTSNodeMap.get(node);
-        const signature = checker.getResolvedSignature(tsNode);
-        if (signature === undefined) {
-          return;
-        }
-
-        const declaration = getSignatureDeclaration(signature);
+        const resolvedSignature = getResolvedSignatureAndDeclaration(
+          parserServices,
+          node,
+        );
         if (
-          declaration === undefined
+          resolvedSignature === undefined
           || isHardCodedException(node)
-          || hasJSDocExceptionTag(checker, declaration)
+          || hasJSDocExceptionTag(checker, resolvedSignature.declaration)
         ) {
           return;
         }
+        const { declaration } = resolvedSignature;
 
         const parameters = declaration.parameters.filter(
           (parameter) => !isThisParameter(parameter),
@@ -85,11 +86,6 @@ export const requireVariadicFunctionArgument = createRule<Options, MessageIds>({
   },
 });
 
-/** A `this` parameter declares the type of `this`, so a call has no argument for it. */
-function isThisParameter(parameter: ts.ParameterDeclaration): boolean {
-  return ts.isIdentifier(parameter.name) && parameter.name.text === "this";
-}
-
 /**
  * A tuple or a type parameter already limits the number of arguments, and `any[]` or `unknown[]`
  * accepts anything, including nothing.
@@ -110,25 +106,14 @@ function isArrayOfSpecificType(
 }
 
 function isHardCodedException(node: TSESTree.CallExpression): boolean {
-  const { callee } = node;
-  const methodName = getMethodName(callee) ?? "unknown";
+  const methodName = getStaticMemberCall(node)?.methodName;
 
   return (
-    isConsoleOrWindowOrLoggerFunction(callee)
-    || LOGGER_METHOD_NAMES.has(methodName)
-    || methodName === REPLACE_CHILDREN_METHOD_NAME
+    isConsoleOrWindowOrLoggerFunction(node.callee)
+    || (methodName !== undefined
+      && (LOGGER_METHOD_NAMES.has(methodName)
+        || methodName === REPLACE_CHILDREN_METHOD_NAME))
   );
-}
-
-function getMethodName(node: TSESTree.Expression): string | undefined {
-  if (node.type !== AST_NODE_TYPES.MemberExpression) {
-    return undefined;
-  }
-
-  const { property } = node;
-  return property.type === AST_NODE_TYPES.Identifier
-    ? property.name
-    : undefined;
 }
 
 /**

@@ -29,9 +29,44 @@ function filterFunc(element: number): boolean {
 const filteredNumbers = numbers.filter(filterFunc);
       `,
     },
+    {
+      code: `
+declare const numbers: number[];
+declare const methodName: "filter";
+const filteredNumbers = numbers[methodName]((element) => element);
+      `,
+    },
+    {
+      code: `
+declare const numbers: readonly number[];
+const hasZero = numbers.some((element) => element === 0);
+      `,
+    },
   ],
 
   invalid: [
+    {
+      code: `
+declare const numbers: [number, number];
+const filteredNumbers = numbers.filter((element) => element);
+      `,
+      errors: [{ messageId: "conditionError" }],
+    },
+    {
+      code: `
+declare const numbers: number[] | string[];
+const foundElement = numbers.find((element) => element);
+      `,
+      errors: [{ messageId: "conditionError" }],
+    },
+    {
+      code: `
+function foo<T extends number[]>(numbers: T) {
+  return numbers.every((element) => element);
+}
+      `,
+      errors: [{ messageId: "conditionError" }],
+    },
     {
       code: `
 const numbers: number[] = [];

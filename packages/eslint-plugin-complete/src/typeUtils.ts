@@ -2,20 +2,72 @@ import {
   isPromiseLike,
   isTypeReferenceType,
 } from "@typescript-eslint/type-utils";
+import type {
+  ParserServicesWithTypeInformation,
+  TSESTree,
+} from "@typescript-eslint/utils";
 import { unionConstituents } from "ts-api-utils";
-import type ts from "typescript";
+import ts from "typescript";
 
-export type MutableCollectionKind = "array" | "map" | "set";
+export type CollectionKind = "array" | "map" | "set";
 
-/** The read-only versions are named "ReadonlyArray", "ReadonlyMap", and "ReadonlySet". */
-const MUTABLE_COLLECTION_TYPE_NAMES: ReadonlyMap<
-  string,
-  MutableCollectionKind
-> = new Map([
-  ["Array", "array"],
-  ["Map", "map"],
-  ["Set", "set"],
+interface Collection {
+  readonly kind: CollectionKind;
+  readonly readonly: boolean;
+}
+
+const COLLECTION_TYPE_NAMES: ReadonlyMap<string, Collection> = new Map([
+  [
+    "Array",
+    {
+      kind: "array",
+      readonly: false,
+    },
+  ],
+  [
+    "Map",
+    {
+      kind: "map",
+      readonly: false,
+    },
+  ],
+  [
+    "ReadonlyArray",
+    {
+      kind: "array",
+      readonly: true,
+    },
+  ],
+  [
+    "ReadonlyMap",
+    {
+      kind: "map",
+      readonly: true,
+    },
+  ],
+  [
+    "ReadonlySet",
+    {
+      kind: "set",
+      readonly: true,
+    },
+  ],
+  [
+    "Set",
+    {
+      kind: "set",
+      readonly: false,
+    },
+  ],
 ]);
+
+/** Matches both the mutable and the read-only versions of an array, a map, or a set. */
+export function getCollection(type: ts.Type): Collection | undefined {
+  const typeName = getTypeName(type);
+  return typeName === undefined
+    ? undefined
+    : COLLECTION_TYPE_NAMES.get(typeName);
+}
 
 /** If the type is a `Promise`, this will unwrap it. */
 export function getRealType(program: ts.Program, type: ts.Type): ts.Type {
@@ -35,18 +87,56 @@ export function getRealType(program: ts.Program, type: ts.Type): ts.Type {
 
 export function getMutableCollectionKind(
   type: ts.Type,
-): MutableCollectionKind | undefined {
-  const typeName = getTypeName(type);
-  return typeName === undefined
+): CollectionKind | undefined {
+  const collection = getCollection(type);
+  return collection === undefined || collection.readonly
     ? undefined
-    : MUTABLE_COLLECTION_TYPE_NAMES.get(typeName);
+    : collection.kind;
+}
+
+/**
+ * Gets the signature that the type checker chose for a call, along with the function declaration
+ * that it came from.
+ */
+export function getResolvedSignatureAndDeclaration(
+  parserServices: ParserServicesWithTypeInformation,
+  node: TSESTree.CallExpression | TSESTree.NewExpression,
+):
+  | {
+      readonly signature: ts.Signature;
+      readonly declaration: ts.SignatureDeclaration;
+    }
+  | undefined {
+  const checker = parserServices.program.getTypeChecker();
+  const tsNode = parserServices.esTreeNodeToTSNodeMap.get(node);
+  const signature = checker.getResolvedSignature(tsNode);
+  if (signature === undefined) {
+    return undefined;
+  }
+
+  const declaration = getSignatureDeclaration(signature);
+  return declaration === undefined
+    ? undefined
+    : {
+        signature,
+        declaration,
+      };
+}
+
+/** Gets the return type of every call signature of the node. */
+export function getReturnTypes(
+  parserServices: ParserServicesWithTypeInformation,
+  node: TSESTree.Node,
+): readonly ts.Type[] {
+  const type = parserServices.getTypeAtLocation(node);
+  return type.getCallSignatures().map((signature) => signature.getReturnType());
 }
 
 /**
  * The `getDeclaration` method is typed as returning `ts.SignatureDeclaration`, but it returns
  * undefined for some signatures.
  */
-export function getSignatureDeclaration(
+function getSignatureDeclaration(
   signature: ts.Signature,
 ): ts.SignatureDeclaration | undefined {
   return signature.getDeclaration();
@@ -72,6 +162,11 @@ export function getTypeName(type: ts.Type): string | undefined {
   }
 
   return undefined;
+}
+
+/** A `this` parameter declares the type of `this`, so a call has no argument for it. */
+export function isThisParameter(parameter: ts.ParameterDeclaration): boolean {
+  return ts.isIdentifier(parameter.name) && parameter.name.text === "this";
 }
 
 /**

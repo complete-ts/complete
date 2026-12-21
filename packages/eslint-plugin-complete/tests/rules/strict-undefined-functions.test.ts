@@ -101,6 +101,18 @@ declare interface Foo {
   `,
 });
 
+invalid.push({
+  name: "overloaded undefined function returns void",
+  code: `
+function foo(arg: number): undefined;
+function foo(arg: string): number | undefined;
+function foo(arg: number | string): number | undefined {
+  return;
+}
+  `,
+  errors: [{ messageId: "mismatchedReturnType" }],
+});
+
 ruleTester.run("strict-undefined-functions", strictUndefinedFunctions, {
   valid,
   invalid,

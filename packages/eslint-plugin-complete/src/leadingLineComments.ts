@@ -18,7 +18,22 @@ interface LeadingLineCommentBlock {
   readonly lastComment: TSESTree.Comment;
 }
 
-export function getLeadingLineComments(
+/**
+ * Gets the blocks of leading line comments in the file. Blocks that only contain commented out
+ * array elements are excluded.
+ */
+export function getLeadingLineCommentBlocks(
+  sourceCode: Readonly<TSESLint.SourceCode>,
+): readonly LeadingLineCommentBlock[] {
+  const leadingLineComments = getLeadingLineComments(sourceCode);
+  const commentBlocks = getCommentBlocks(leadingLineComments);
+  return commentBlocks.filter(
+    (commentBlock) =>
+      !allCommentsInBlockAreCommentedOutArrayElements(commentBlock),
+  );
+}
+
+function getLeadingLineComments(
   sourceCode: Readonly<TSESLint.SourceCode>,
 ): readonly TSESTree.Comment[] {
   return sourceCode.getAllComments().filter(
@@ -43,37 +58,34 @@ export function getLeadingLineComments(
  * // This is the third block.
  * ```
  */
-export function getCommentBlocks(
+function getCommentBlocks(
   comments: readonly TSESTree.Comment[],
 ): readonly LeadingLineCommentBlock[] {
-  const commentBlocks: LeadingLineCommentBlock[] = [];
+  const commentGroups: Array<[TSESTree.Comment, ...TSESTree.Comment[]]> = [];
 
   for (const comment of comments) {
-    const text = getTextWithoutLeadingSpace(comment);
-    const previousCommentBlock = commentBlocks.at(-1);
+    const previousCommentGroup = commentGroups.at(-1);
+    const previousComment = previousCommentGroup?.at(-1);
 
     if (
-      previousCommentBlock === undefined
-      || !continuesCommentBlock(previousCommentBlock, comment)
+      previousCommentGroup !== undefined
+      && previousComment !== undefined
+      && continuesCommentBlock(previousComment, comment)
     ) {
-      commentBlocks.push({
-        mergedText: text,
-        originalComments: [comment],
-        firstComment: comment,
-        lastComment: comment,
-      });
-      continue;
+      previousCommentGroup.push(comment);
+    } else {
+      commentGroups.push([comment]);
     }
-
-    commentBlocks[commentBlocks.length - 1] = {
-      mergedText: `${previousCommentBlock.mergedText}\n${text}`,
-      originalComments: [...previousCommentBlock.originalComments, comment],
-      firstComment: previousCommentBlock.firstComment,
-      lastComment: comment,
-    };
   }
 
-  return commentBlocks;
+  return commentGroups.map((commentGroup) => ({
+    firstComment: commentGroup[0],
+    lastComment: commentGroup.at(-1) ?? commentGroup[0],
+    mergedText: commentGroup
+      .map((comment) => getTextWithoutLeadingSpace(comment))
+      .join("\n"),
+    originalComments: commentGroup,
+  }));
 }
 
 /**
@@ -86,16 +98,16 @@ function getTextWithoutLeadingSpace(comment: TSESTree.Comment): string {
 
 /** A comment on the next line continues the block, unless it is a "separator" line. */
 function continuesCommentBlock(
-  commentBlock: LeadingLineCommentBlock,
+  previousComment: TSESTree.Comment,
   comment: TSESTree.Comment,
 ): boolean {
   return (
-    comment.loc.start.line === commentBlock.lastComment.loc.start.line + 1
+    comment.loc.start.line === previousComment.loc.start.line + 1
     && !isSeparatorLine(comment.value)
   );
 }
 
-export function allCommentsInBlockAreCommentedOutArrayElements(
+function allCommentsInBlockAreCommentedOutArrayElements(
   commentBlock: LeadingLineCommentBlock,
 ): boolean {
   return commentBlock.originalComments.every((comment) =>

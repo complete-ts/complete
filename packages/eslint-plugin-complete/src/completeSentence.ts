@@ -1,7 +1,7 @@
 import type { TSESLint, TSESTree } from "@typescript-eslint/utils";
 import { isEnumBlockLabel, isSpecialComment } from "./comments.js";
 import type { List } from "./list.js";
-import { getAdjustedList, reachedNewList } from "./list.js";
+import { advanceList } from "./list.js";
 import { hasURL } from "./utils.js";
 
 export type CompleteSentenceMessageIds =
@@ -17,6 +17,8 @@ interface IncompleteSentence {
  * https://stackoverflow.com/questions/23571013/how-to-remove-url-from-a-string-completely-in-javascript
  */
 const FULL_URL_REGEX = /(?:ftp|https?):\/\/[\S\n]+/gv;
+
+const IN_LINE_CODE_REGEX = /`[^`]+`/gv;
 
 /**
  * From:
@@ -90,9 +92,7 @@ export function getIncompleteSentences(
     // whitelist markdown links.
     if (
       squishedText.includes("e.g.")
-      || squishedText.includes("e.g.,")
       || squishedText.includes("i.e.")
-      || squishedText.includes("i.e.,")
       || squishedText.endsWith("](")
     ) {
       continue;
@@ -119,11 +119,50 @@ export function getIncompleteSentences(
  * handle some problematic situations.
  */
 function splitOnSpecialText(text: string): readonly string[] {
-  // Below, we avoid replacing certain things to an empty string because that can potentially cause
-  // subsequent text to be considered to be part of the previous sentence.
+  const lines = replaceSpecialText(text).split("\n");
+  const newLines: string[] = [];
+  let insideList: List | undefined;
 
+  for (const [i, originalLine] of lines.entries()) {
+    let line = replaceSpecialTextInLine(originalLine);
+
+    // Replace list bullet headers, since they are never part of a sentence. We also need to mark
+    // that this sentence is a list element for the purposes of ignoring any incomplete sentences.
+    // Doing this allows short lists like:
+    // - apple
+    // - banana
+    const previousLine = lines[i - 1];
+    const listResult = advanceList(line, previousLine, insideList);
+    ({ insideList } = listResult);
+    const { list } = listResult;
+    if (list !== undefined) {
+      line =
+        SENTENCE_SEPARATOR_IDENTIFIER
+        + LIST_ELEMENT_IDENTIFIER
+        + line.slice(list.markerSize);
+    }
+
+    // Split enum block labels.
+    if (isEnumBlockLabel(line)) {
+      line += SENTENCE_SEPARATOR_IDENTIFIER;
+    }
+
+    newLines.push(line);
+  }
+
+  const textBlocks = newLines.join("\n").split(SENTENCE_SEPARATOR_IDENTIFIER);
+
+  return textBlocks.filter((textBlock) => !isEnumBlockLabel(textBlock));
+}
+
+/**
+ * Replaces the special text that can span multiple lines. Some text is replaced with a sentence
+ * separator instead of an empty string, since the latter can cause subsequent text to be considered
+ * to be part of the previous sentence.
+ */
+function replaceSpecialText(text: string): string {
   // Remove multi-line code blocks.
-  text = text.replaceAll(/```[\s\S]*```/gv, SENTENCE_SEPARATOR_IDENTIFIER);
+  text = text.replaceAll(/```[\s\S]*?```/gv, SENTENCE_SEPARATOR_IDENTIFIER);
 
   // Remove example tag blocks and import tag blocks, since they contain code. A tag block might be
   // followed by another tag, so first look for that situation. Then, handle the situation where the
@@ -170,84 +209,42 @@ function splitOnSpecialText(text: string): readonly string[] {
   // Handle quoted periods and question marks.
   // e.g., Please ignore the '.' character.
   // e.g., This text contains "???" in the middle.
-  text = text.replaceAll(/(?<quote>["'])(?:\.+|\?+)\k<quote>/gv, "");
+  return text.replaceAll(/(?<quote>["'])(?:\.+|\?+)\k<quote>/gv, "");
+}
 
-  const lines = text.split("\n");
-  const newLines: string[] = [];
-  let insideList: List | undefined;
+function replaceSpecialTextInLine(line: string): string {
+  // Ignore "@type" JSDoc tags, since they contain a code type instead of English text.
+  // https://jsdoc.app/tags-type.html
+  line = line.replace(/^\s*@type .+$/v, SENTENCE_SEPARATOR_IDENTIFIER);
 
-  for (const [i, originalLine] of lines.entries()) {
-    let line = originalLine;
+  // Remove any JSDoc tags. (But leave the descriptions following the tags, if any.) "@param" tags
+  // are followed by variable names, which will not be part of the sentence.
+  line = line.replace(
+    /^\s*@param\s+(?:\{[^\}]+\}\s+)?\w+\s*/v,
+    SENTENCE_SEPARATOR_IDENTIFIER,
+  );
+  line = line.replace(
+    /^\s*@\S+\s+\{[^\}]+\}\s*/v,
+    SENTENCE_SEPARATOR_IDENTIFIER,
+  );
+  // This is "\S+" instead of "\w+" because we need to match things like "@ts-expect-error".
+  line = line.replace(/^\s*@\S+/v, SENTENCE_SEPARATOR_IDENTIFIER);
 
-    // Ignore "@type" JSDoc tags, since they contain a code type instead of English text.
-    // https://jsdoc.app/tags-type.html
-    line = line.replace(/^\s*@type .+$/v, SENTENCE_SEPARATOR_IDENTIFIER);
+  // Replace any single-line code snippets with custom text. The custom text begins with an
+  // underscore, which means that it will count towards the sentence starting with a capital letter.
+  // (This is only relevant if the code block is the first word in the sentence.)
+  line = line.replaceAll(IN_LINE_CODE_REGEX, IN_LINE_CODE_IDENTIFIER);
 
-    // Remove any JSDoc tags. (But leave the descriptions following the tags, if any.) "@param" tags
-    // are followed by variable names, which will not be part of the sentence.
-    line = line.replace(
-      /^\s*@param\s+(?:\{[^\}]+\}\s+)?\w+\s*/v,
-      SENTENCE_SEPARATOR_IDENTIFIER,
-    );
-    line = line.replace(
-      /^\s*@\S+\s+\{[^\}]+\}\s*/v,
-      SENTENCE_SEPARATOR_IDENTIFIER,
-    );
-    // This is "\S+" instead of "\w+" because we need to match things like "@ts-expect-error".
-    line = line.replace(/^\s*@\S+/v, SENTENCE_SEPARATOR_IDENTIFIER);
+  // Remove any URLs present in the string, as the periods will count as sentence terminators.
+  // e.g., "This is my URL: https://stackoverflow."
+  line = line.replaceAll(FULL_URL_REGEX, "");
 
-    // Replace any single-line code snippets with custom text. The custom text begins with an
-    // underscore, which means that it will count towards the sentence starting with a capital
-    // letter. (This is only relevant if the code block is the first word in the sentence.)
-    line = line.replaceAll(/`.+`/gv, IN_LINE_CODE_IDENTIFIER);
-
-    // Remove any URLs present in the string, as the periods will count as sentence terminators.
-    // e.g., "This is my URL: https://stackoverflow."
-    line = line.replaceAll(FULL_URL_REGEX, "");
-
-    // Remove the periods from some common abbreviations so that they do not mess up the sentence
-    // parsing.
-    line = line.replaceAll(
-      /\b(?<abbreviation>Dr|Jr|Mr|Mrs|Ms|Sr|St|etc)\.\s+/gv,
-      "$<abbreviation>",
-    );
-
-    // Replace list bullet headers, since they are never part of a sentence. We also need to mark
-    // that this sentence is a list element for the purposes of ignoring any incomplete sentences.
-    // Doing this allows short lists like:
-    // - apple
-    // - banana
-    const previousLine = lines[i - 1];
-    const previousLineWasBlank =
-      previousLine === undefined || previousLine.trim() === "";
-    const previousLineEndedInColon =
-      previousLine !== undefined && previousLine.trimEnd().endsWith(":");
-    const list = getAdjustedList(
-      line,
-      previousLineWasBlank,
-      previousLineEndedInColon,
-      insideList,
-    );
-    if (reachedNewList(insideList, list)) {
-      // Keep track that we have begun a list (or a new sub-list).
-      insideList = list;
-    }
-    if (list !== undefined) {
-      line = line.slice(list.markerSize);
-      line = SENTENCE_SEPARATOR_IDENTIFIER + LIST_ELEMENT_IDENTIFIER + line;
-    }
-
-    // Split enum block labels.
-    if (isEnumBlockLabel(line)) {
-      line += SENTENCE_SEPARATOR_IDENTIFIER;
-    }
-
-    newLines.push(line);
-  }
-
-  const textBlocks = newLines.join("\n").split(SENTENCE_SEPARATOR_IDENTIFIER);
-
-  return textBlocks.filter((textBlock) => !isEnumBlockLabel(textBlock));
+  // Remove the periods from some common abbreviations so that they do not mess up the sentence
+  // parsing.
+  return line.replaceAll(
+    /\b(?<abbreviation>Dr|Jr|Mr|Mrs|Ms|Sr|St|etc)\.\s+/gv,
+    "$<abbreviation>",
+  );
 }
 
 function replaceInlineLinks(text: string): string {
@@ -330,8 +327,8 @@ function findSentence(
     word
       .split(IN_LINE_CODE_IDENTIFIER)
       .map((part) => escapeRegExp(part))
-      // The code was matched with "`.+`" on one line.
-      .join("`.+`"),
+      // The code was matched with `IN_LINE_CODE_REGEX` on one line.
+      .join("`[^`\\n]+`"),
   );
   const separator = String.raw`[\s*\/]`;
   const pattern = `(?<=^|${separator})${wordPatterns.join(`${separator}+`)}`;

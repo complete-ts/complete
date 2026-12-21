@@ -1,4 +1,5 @@
 import { format, resolveConfig } from "prettier";
+import { RULES_DISABLED_FOR_JAVASCRIPT } from "./scripts/rulesDisabledForJavaScript.ts";
 
 /** @type {import("eslint-doc-generator").GenerateOptions} */
 const config = {
@@ -53,16 +54,10 @@ export default config;
 
 /** Mark rules that the recommended config enables generally but disables for JavaScript files. */
 function addRecommendedConfigIndicators(content) {
-  const javaScriptOnlyRuleNames = [
-    "no-let-any",
-    "no-object-any",
-    "require-capital-const-assertions",
-    "require-capital-read-only",
-  ];
   const enabledConfigIndicator = String.fromCodePoint(0x27_05);
   let updatedContent = content;
 
-  for (const ruleName of javaScriptOnlyRuleNames) {
+  for (const ruleName of RULES_DISABLED_FOR_JAVASCRIPT) {
     const rulePattern = new RegExp(
       String.raw`(\| \[${ruleName}\][^|]+\| [^|]+\|)(\s+)(\|)`,
       "g",

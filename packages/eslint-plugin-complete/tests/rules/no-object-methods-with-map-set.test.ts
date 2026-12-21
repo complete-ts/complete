@@ -6,6 +6,13 @@ ruleTester.run("no-object-methods-with-map-set", noObjectMethodsWithMapSet, {
     {
       code: `
 declare const myMap: Map<string, string>;
+declare const methodName: "keys";
+const keys = Object[methodName](myMap);
+      `,
+    },
+    {
+      code: `
+declare const myMap: Map<string, string>;
 for (const [key, value] of myMap.entries()) {
 }
       `,

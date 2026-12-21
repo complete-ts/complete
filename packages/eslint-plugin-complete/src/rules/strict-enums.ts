@@ -6,7 +6,11 @@ import type { TSESTree } from "@typescript-eslint/utils";
 import { ESLintUtils } from "@typescript-eslint/utils";
 import { isSymbolFlagSet, unionConstituents } from "ts-api-utils";
 import ts from "typescript";
-import { getSignatureDeclaration, isTypeFlagSetInUnion } from "../typeUtils.js";
+import {
+  getResolvedSignatureAndDeclaration,
+  isThisParameter,
+  isTypeFlagSetInUnion,
+} from "../typeUtils.js";
 import { createRule, getOrdinalSuffix } from "../utils.js";
 
 const ALLOWED_TYPES_FOR_ANY_ENUM_ARGUMENT =
@@ -117,24 +121,18 @@ export const strictEnums = createRule<Options, MessageIds>({
     function checkCallExpression(
       node: TSESTree.CallExpression | TSESTree.NewExpression,
     ) {
-      const tsNode = parserServices.esTreeNodeToTSNodeMap.get(node);
-      const signature = checker.getResolvedSignature(tsNode);
-      if (signature === undefined) {
+      const resolvedSignature = getResolvedSignatureAndDeclaration(
+        parserServices,
+        node,
+      );
+      if (resolvedSignature === undefined) {
         return;
       }
+      const { signature, declaration } = resolvedSignature;
 
-      const declaration = getSignatureDeclaration(signature);
-      if (declaration === undefined) {
-        return;
-      }
-
-      // First, determine if this is a function with a `this` parameter.
-      let firstParamIsThis = false;
       const firstParameter = declaration.parameters[0];
-      if (firstParameter !== undefined) {
-        const parameterName = firstParameter.name.getText();
-        firstParamIsThis = parameterName === "this";
-      }
+      const hasThisParameter =
+        firstParameter !== undefined && isThisParameter(firstParameter);
 
       /**
        * Iterate through the arguments provided to the call function and cross reference their types
@@ -161,7 +159,7 @@ export const strictEnums = createRule<Options, MessageIds>({
          * Finally, if the function has a `this` parameter, getting a constraint will mess things
          * up, so we skip checking for a constraint if this is the case.
          */
-        if (!firstParamIsThis) {
+        if (!hasThisParameter) {
           const parameter = declaration.parameters[i];
           if (parameter !== undefined) {
             const constraint = checker

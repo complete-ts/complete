@@ -1,9 +1,8 @@
-import { AST_NODE_TYPES, ESLintUtils } from "@typescript-eslint/utils";
+import { ESLintUtils } from "@typescript-eslint/utils";
 import ts from "typescript";
-import { isFirstLetterCapitalized } from "../completeCommon.js";
-import type { MutableCollectionKind } from "../typeUtils.js";
+import type { CollectionKind } from "../typeUtils.js";
 import { getMutableCollectionKind, getTypeName } from "../typeUtils.js";
-import { createRule } from "../utils.js";
+import { createRule, getCapitalizedConstDeclarators } from "../utils.js";
 
 export type Options = [];
 
@@ -14,7 +13,7 @@ const MESSAGE_IDS = {
   array: "readOnlyArray",
   map: "readOnlyMap",
   set: "readOnlySet",
-} as const satisfies Record<MutableCollectionKind, MessageIds>;
+} as const satisfies Record<CollectionKind, MessageIds>;
 
 export const requireCapitalReadOnly = createRule<Options, MessageIds>({
   name: "require-capital-read-only",
@@ -43,21 +42,7 @@ export const requireCapitalReadOnly = createRule<Options, MessageIds>({
 
     return {
       VariableDeclaration(node) {
-        if (node.kind !== "const") {
-          return;
-        }
-
-        for (const declaration of node.declarations) {
-          const { id } = declaration;
-          if (id.type !== AST_NODE_TYPES.Identifier) {
-            continue;
-          }
-
-          const variableName = id.name;
-          if (!isFirstLetterCapitalized(variableName)) {
-            continue;
-          }
-
+        for (const declaration of getCapitalizedConstDeclarators(node)) {
           const type = parserServices.getTypeAtLocation(declaration);
 
           const messageId = getErrorMessageId(type);

@@ -2,11 +2,7 @@ import type { TSESTree } from "@typescript-eslint/utils";
 import type { MaxLengthOptions } from "../constants.js";
 import { MAX_LENGTH, MAX_LENGTH_SCHEMA } from "../constants.js";
 import { formatText } from "../format.js";
-import {
-  allCommentsInBlockAreCommentedOutArrayElements,
-  getCommentBlocks,
-  getLeadingLineComments,
-} from "../leadingLineComments.js";
+import { getLeadingLineCommentBlocks } from "../leadingLineComments.js";
 import {
   areStringsEqualExcludingTrailingSpaces,
   createRule,
@@ -37,16 +33,10 @@ export const formatLineComments = createRule<Options, MessageIds>({
   },
   create: (context, [{ maxLength }]) => ({
     Program() {
-      const leadingLineComments = getLeadingLineComments(context.sourceCode);
-      const commentBlocks = getCommentBlocks(leadingLineComments);
+      const commentBlocks = getLeadingLineCommentBlocks(context.sourceCode);
 
       for (const commentBlock of commentBlocks) {
         const { firstComment, lastComment } = commentBlock;
-
-        // Commented out array elements are whitelisted.
-        if (allCommentsInBlockAreCommentedOutArrayElements(commentBlock)) {
-          continue;
-        }
 
         const leftWhitespaceLength = firstComment.loc.start.column;
         const leftWhitespace = " ".repeat(leftWhitespaceLength);

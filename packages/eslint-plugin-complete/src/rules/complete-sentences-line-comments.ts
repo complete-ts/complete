@@ -2,11 +2,7 @@ import { isSeparatorLine } from "../comments.js";
 import type { CompleteSentenceMessageIds } from "../completeSentence.js";
 import { reportIncompleteSentences } from "../completeSentence.js";
 import { JAVASCRIPT_RESERVED_WORDS_SET } from "../constants.js";
-import {
-  allCommentsInBlockAreCommentedOutArrayElements,
-  getCommentBlocks,
-  getLeadingLineComments,
-} from "../leadingLineComments.js";
+import { getLeadingLineCommentBlocks } from "../leadingLineComments.js";
 import { createRule } from "../utils.js";
 
 export type Options = [];
@@ -36,15 +32,9 @@ export const completeSentencesLineComments = createRule<
   },
   create: (context) => ({
     Program() {
-      const leadingLineComments = getLeadingLineComments(context.sourceCode);
-      const commentBlocks = getCommentBlocks(leadingLineComments);
+      const commentBlocks = getLeadingLineCommentBlocks(context.sourceCode);
 
       for (const [i, commentBlock] of commentBlocks.entries()) {
-        // Commented out array elements are whitelisted.
-        if (allCommentsInBlockAreCommentedOutArrayElements(commentBlock)) {
-          continue;
-        }
-
         // Comments in-between "separator lines" are whitelisted.
         const previousCommentBlock = commentBlocks[i - 1];
         if (

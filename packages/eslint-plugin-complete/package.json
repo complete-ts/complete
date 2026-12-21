@@ -55,6 +55,7 @@
     "@types/jest": "catalog:",
     "@types/node": "catalog:",
     "@typescript-eslint/rule-tester": "catalog:",
+    "babel-jest": "catalog:",
     "complete-common": "workspace:*",
     "complete-node": "workspace:*",
     "eslint-doc-generator": "catalog:",

@@ -1,5 +1,5 @@
 import type { TSESLint, TSESTree } from "@typescript-eslint/utils";
-import { AST_NODE_TYPES } from "@typescript-eslint/utils";
+import { getPropertyName } from "./utils.js";
 
 interface SortableProperty {
   readonly order: number;
@@ -116,25 +116,6 @@ function getReplacement(
     .join(getSeparator(firstProperty, lastProperty));
 
   return [range, replacementText];
-}
-
-export function getPropertyName(
-  property: TSESTree.Property,
-): string | undefined {
-  if (property.computed) {
-    return undefined;
-  }
-
-  const { key } = property;
-  switch (key.type) {
-    case AST_NODE_TYPES.Identifier: {
-      return key.name;
-    }
-
-    case AST_NODE_TYPES.Literal: {
-      return typeof key.value === "string" ? key.value : undefined;
-    }
-  }
 }
 
 /** Unlike `sourceCode.commentsExistBetween`, this includes comments inside of the outer nodes. */

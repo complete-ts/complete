@@ -1,5 +1,5 @@
 import { ESLintUtils } from "@typescript-eslint/utils";
-import { getTypeName } from "../typeUtils.js";
+import { getReturnTypes, getTypeName } from "../typeUtils.js";
 import { createRule } from "../utils.js";
 
 export const noUndefinedReturnType = createRule({
@@ -22,10 +22,7 @@ export const noUndefinedReturnType = createRule({
 
     return {
       FunctionDeclaration(node) {
-        const type = parserServices.getTypeAtLocation(node);
-        const signatures = type.getCallSignatures();
-        for (const signature of signatures) {
-          const returnType = signature.getReturnType();
+        for (const returnType of getReturnTypes(parserServices, node)) {
           const typeName = getTypeName(returnType);
           if (typeName === "undefined") {
             context.report({

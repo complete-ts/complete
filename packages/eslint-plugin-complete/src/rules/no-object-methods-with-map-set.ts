@@ -1,7 +1,6 @@
 import { AST_NODE_TYPES, ESLintUtils } from "@typescript-eslint/utils";
-import { capitalizeFirstLetter, trimPrefix } from "../completeCommon.js";
-import { getTypeName } from "../typeUtils.js";
-import { createRule } from "../utils.js";
+import { getCollection } from "../typeUtils.js";
+import { createRule, getStaticMemberCall } from "../utils.js";
 
 type Options = [];
 
@@ -13,20 +12,32 @@ type MessageIds =
   | "noObjectKeysSet"
   | "noObjectValuesSet";
 
-const PROBLEM_METHODS: ReadonlySet<string> = new Set([
-  "entries",
-  "keys",
-  "values",
+const MESSAGE_IDS: ReadonlyMap<
+  string,
+  Record<"map" | "set", MessageIds>
+> = new Map([
+  [
+    "entries",
+    {
+      map: "noObjectEntriesMap",
+      set: "noObjectEntriesSet",
+    },
+  ],
+  [
+    "keys",
+    {
+      map: "noObjectKeysMap",
+      set: "noObjectKeysSet",
+    },
+  ],
+  [
+    "values",
+    {
+      map: "noObjectValuesMap",
+      set: "noObjectValuesSet",
+    },
+  ],
 ]);
-
-/* eslint-disable perfectionist/sort-sets */
-const PROBLEM_TYPES: ReadonlySet<string> = new Set([
-  "Map",
-  "Set",
-  "ReadonlyMap",
-  "ReadonlySet",
-]);
-/* eslint-enable perfectionist/sort-sets */
 
 export const noObjectMethodsWithMapSet = createRule<Options, MessageIds>({
   name: "no-object-methods-with-map-set",
@@ -57,54 +68,31 @@ export const noObjectMethodsWithMapSet = createRule<Options, MessageIds>({
     const parserServices = ESLintUtils.getParserServices(context);
 
     return {
-      /** When a function or method is called. */
       CallExpression(node) {
-        // First, check if this is invoking a method on an object.
-        const { callee } = node;
-        if (callee.type !== AST_NODE_TYPES.MemberExpression) {
-          return;
-        }
-
-        // Second, check if the object is `Object`.
-        const { object } = callee;
+        const staticMemberCall = getStaticMemberCall(node);
         if (
-          object.type !== AST_NODE_TYPES.Identifier
-          || object.name !== "Object"
+          staticMemberCall === undefined
+          || staticMemberCall.object.type !== AST_NODE_TYPES.Identifier
+          || staticMemberCall.object.name !== "Object"
         ) {
           return;
         }
 
-        // Third, check if this is one of the problem methods.
-        const { property } = callee;
-        if (
-          property.type !== AST_NODE_TYPES.Identifier
-          || !PROBLEM_METHODS.has(property.name)
-        ) {
-          return;
-        }
-        const methodName = property.name;
-
-        // Fourth, check the type of the thing being passed.
+        const messageIds = MESSAGE_IDS.get(staticMemberCall.methodName);
         const firstArgument = node.arguments[0];
-        if (firstArgument === undefined) {
+        if (messageIds === undefined || firstArgument === undefined) {
           return;
         }
 
         const type = parserServices.getTypeAtLocation(firstArgument);
-
-        const typeName = getTypeName(type);
-        if (typeName === undefined || !PROBLEM_TYPES.has(typeName)) {
+        const collection = getCollection(type);
+        if (collection === undefined || collection.kind === "array") {
           return;
         }
 
-        const capitalMethodName = capitalizeFirstLetter(methodName);
-        const trimmedTypeName = trimPrefix(typeName, "Readonly");
-        const messageId =
-          `noObject${capitalMethodName}${trimmedTypeName}` as MessageIds;
-
         context.report({
           loc: node.loc,
-          messageId,
+          messageId: messageIds[collection.kind],
         });
       },
     };

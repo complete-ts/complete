@@ -11,18 +11,6 @@ export type ReadonlyRecord<K extends PropertyKey, V> = Readonly<Record<K, V>>;
 
 const FIRST_LETTER_CAPITALIZED_REGEX = /^\p{Lu}/v;
 
-export function capitalizeFirstLetter(string: string): string {
-  if (string === "") {
-    return string;
-  }
-
-  const firstCharacter = string.charAt(0);
-  const capitalizedFirstLetter = firstCharacter.toUpperCase();
-  const restOfString = string.slice(1);
-
-  return `${capitalizedFirstLetter}${restOfString}`;
-}
-
 /**
  * From:
  * https://stackoverflow.com/questions/8334606/check-if-first-letter-of-word-is-a-capital-letter

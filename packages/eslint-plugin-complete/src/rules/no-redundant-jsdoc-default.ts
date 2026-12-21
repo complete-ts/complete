@@ -1,7 +1,7 @@
 import type { TSESTree } from "@typescript-eslint/utils";
 import { AST_NODE_TYPES, ESLintUtils } from "@typescript-eslint/utils";
 import type ts from "typescript";
-import { createRule } from "../utils.js";
+import { createRule, getPropertyName } from "../utils.js";
 
 const JSDOC_DEFAULT_TAGS: ReadonlySet<string> = new Set([
   "default",
@@ -42,7 +42,7 @@ export const noRedundantJSDocDefault = createRule({
           return;
         }
 
-        const propertyName = getPropertyName(node.key);
+        const propertyName = getPropertyName(node, true);
         if (propertyName === undefined) {
           return;
         }
@@ -151,24 +151,6 @@ function getJSDocDefaultValue(
 
 function getPrintableDefaultValue(value: ComparableDefaultValue): string {
   return typeof value === "string" ? JSON.stringify(value) : String(value);
-}
-
-function getPropertyName(node: TSESTree.PropertyName): string | undefined {
-  switch (node.type) {
-    case AST_NODE_TYPES.Identifier: {
-      return node.name;
-    }
-
-    case AST_NODE_TYPES.Literal: {
-      return typeof node.value === "number" || typeof node.value === "string"
-        ? String(node.value)
-        : undefined;
-    }
-
-    default: {
-      return undefined;
-    }
-  }
 }
 
 function getPropertySymbol(

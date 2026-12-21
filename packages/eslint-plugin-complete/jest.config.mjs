@@ -1,5 +1,7 @@
 // @ts-check
 
+import { fileURLToPath } from "node:url";
+
 /** @type {import("jest").Config} */
 const config = {
   // See: https://jestjs.io/docs/configuration#modulenamemapper-objectstring-string--arraystring
@@ -11,6 +13,14 @@ const config = {
 
   // See: https://jestjs.io/docs/configuration#testpathignorepatterns-arraystring
   testPathIgnorePatterns: ["/dist/", "/node_modules/"],
+
+  // See:
+  // https://jestjs.io/docs/configuration#transform-objectstring-pathtotransformer--pathtotransformer-object
+  // Jest resolves the string "babel-jest" to its own copy, which uses Babel 7. Thus, we must pass
+  // the path to the copy that uses the same Babel version as the presets in "babel.config.cjs".
+  transform: {
+    "\\.[jt]sx?$": fileURLToPath(import.meta.resolve("babel-jest")),
+  },
 };
 
 export default config;
