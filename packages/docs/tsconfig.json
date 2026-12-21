@@ -24,7 +24,6 @@
   "include": [
     "./src/**/*.ts",
     "./src/**/*.mjs",
-    "./public/js/*.js",
     "astro.config.mjs",
     "typedoc.config.base.mjs",
     "../complete-common/typedoc.config.mjs",

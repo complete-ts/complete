@@ -26,7 +26,7 @@ const config = {
     "packages/docs": {
       entry: ["homepage.mdx"],
       ignoreDependencies: [
-        "@astrojs/check", // Loaded by the "astro check" command in: scripts/lint.mts
+        "@astrojs/check", // Loaded by the "astro check" command in: scripts/lint.ts
       ],
     },
     "packages/eslint-plugin-complete": {

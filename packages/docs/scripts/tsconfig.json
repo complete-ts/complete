@@ -3,5 +3,5 @@
 
   "extends": "../../../tsconfig.monorepo.node.json",
 
-  "include": ["*.ts", "*.mts"],
+  "include": ["./**/*.ts"],
 }

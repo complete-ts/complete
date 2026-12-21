@@ -12,11 +12,12 @@
   },
   "license": "GPL-3.0",
   "author": "Zamiell",
+  "type": "module",
   "scripts": {
     "build": "bun run prepare-docs && astro build",
-    "deploy": "bun ./scripts/deploy.mts",
-    "lint": "bun run prepare-docs && bun ./scripts/lint.mts",
-    "prepare-docs": "bun ./scripts/prepare.mts",
+    "deploy": "bun ./scripts/deploy.ts",
+    "lint": "bun run prepare-docs && bun ./scripts/lint.ts",
+    "prepare-docs": "bun ./scripts/prepare.ts",
     "serve": "astro preview",
     "start": "bun run prepare-docs && astro dev"
   },
