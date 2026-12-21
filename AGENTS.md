@@ -18,6 +18,7 @@
   `package-metadata.json`) to make the failure go away.
 - Once your changes pass all checks, commit and push them automatically, without
   asking first.
+- After pushing a commit, post a link to that commit on GitHub.
 - When making a new lint rule for "eslint-plugin-complete", use the "bun run
   create-rule" script.
 - Publish a package only with the release script, from the root of the
