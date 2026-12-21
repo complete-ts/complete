@@ -52,5 +52,8 @@
     "typedoc-plugin-frontmatter": "catalog:",
     "typedoc-plugin-markdown": "catalog:",
     "typescript": "catalog:"
+  },
+  "engines": {
+    "node": ">= 22.0.0"
   }
 }

@@ -13,6 +13,7 @@ import {
 } from "complete-common";
 import fs from "node:fs/promises";
 import path from "node:path";
+import { PackageManager } from "../enums/PackageManager.js";
 import { DEPENDENCY_TYPES_TO_CHECK } from "../internal.js";
 import { $ } from "./execa.js";
 import { getFilePath, isFile } from "./file.js";
@@ -25,6 +26,21 @@ import {
 import { readFile } from "./readWrite.js";
 
 const COOLDOWN_DURATION = "7d";
+
+/** The options for the `updatePackageJSONDependencies` function. */
+export interface UpdatePackageJSONDependenciesOptions {
+  /** Whether to install the new dependencies afterward, if any. Default is true. */
+  readonly installAfterUpdate?: boolean;
+
+  /** Whether to suppress console output. Default is false. */
+  readonly quiet?: boolean;
+
+  /** Package names that should be updated without applying the dependency cooldown. */
+  readonly packagesWithoutCooldown?: readonly string[];
+
+  /** The package manager to install with when the project has no lock file. Default is npm. */
+  readonly defaultPackageManager?: PackageManager;
+}
 
 /**
  * Helper function to run `npm-check-updates` to update the dependencies in the "package.json" file.
@@ -47,20 +63,20 @@ const COOLDOWN_DURATION = "7d";
  * @param filePathOrDirPath Either the path to a "package.json" file or the path to a directory
  *                          which contains a "package.json" file. If undefined is passed, the
  *                          current working directory will be used.
- * @param installAfterUpdate Optional. Whether to install the new dependencies afterward, if any.
- *                           Default is true.
- * @param quiet Optional. Whether to suppress console output. Default is false.
- * @param packagesWithoutCooldown Optional. Package names that should be updated without applying
- *                                the dependency cooldown.
+ * @param options Optional. See `UpdatePackageJSONDependenciesOptions`.
  * @returns Whether the "package.json" file (or the "package.json" file of any workspace) was
  *          updated.
  */
 export async function updatePackageJSONDependencies(
-  filePathOrDirPath?: string,
-  installAfterUpdate = true,
-  quiet = false,
-  packagesWithoutCooldown: readonly string[] = [],
+  filePathOrDirPath: string | undefined,
+  options: UpdatePackageJSONDependenciesOptions = {},
 ): Promise<boolean> {
+  const {
+    installAfterUpdate = true,
+    quiet = false,
+    packagesWithoutCooldown = [],
+    defaultPackageManager = PackageManager.npm,
+  } = options;
   const packageJSONPath = await getFilePath("package.json", filePathOrDirPath);
   const packageRoot = path.dirname(packageJSONPath);
   const packagesToIgnore = await getPackagesToIgnore(packageRoot, quiet);
@@ -100,8 +116,10 @@ export async function updatePackageJSONDependencies(
       stdout: quiet ? "pipe" : "inherit",
       stderr: quiet ? "pipe" : "inherit",
     });
-    const packageManager =
-      await getPackageManagerForProjectOrDefault(packageRoot);
+    const packageManager = await getPackageManagerForProjectOrDefault(
+      packageRoot,
+      defaultPackageManager,
+    );
     const installArgs = getPackageManagerInstallArgs(packageManager);
     await $$`${installArgs}`;
   }

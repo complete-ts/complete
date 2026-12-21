@@ -115,6 +115,20 @@ export async function writeFile(filePath: string, data: string): Promise<void> {
   }
 }
 
+/**
+ * Helper function to asynchronously write a value to a file as JSON, pretty-printed with two spaces
+ * of indentation and a trailing newline.
+ *
+ * @throws If the file cannot be written to.
+ */
+export async function writeJSON(
+  filePath: string,
+  value: unknown,
+): Promise<void> {
+  const json = JSON.stringify(value, undefined, 2);
+  await writeFile(filePath, `${json}\n`);
+}
+
 async function spliceLineInFile(
   filePath: string,
   lineNumber: number,

@@ -8,11 +8,13 @@ import { filterAsync, mapAsync } from "complete-common";
 import fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
+import { getPackageRoot } from "../internal.js";
+import { getMonorepoPackages } from "../monorepoPackages.js";
+import { $ } from "./execa.js";
 import {
   assertDirectory,
   copyFileOrDirectory,
   deleteFileOrDirectory,
-  getFileNamesInDirectory,
   getFilePathsInDirectory,
   isFile,
   moveFileOrDirectory,
@@ -22,6 +24,8 @@ import {
   packageJSONHasScript,
 } from "./packageJSON.js";
 import { readFile, writeFile } from "./readWrite.js";
+import type { LintCommand, ScriptCallback } from "./scriptHelpers.js";
+import { buildScript, lintCommands } from "./scriptHelpers.js";
 
 /**
  * Helper function to copy a package's build output to the "node_modules" directory at the root of
@@ -91,7 +95,10 @@ export async function fixMonorepoPackageDistDirectory(
    * {"version":3,"file":"index.d.ts","sourceRoot":"","sources":["../src/index.ts"]
    * ```
    */
-  const filePaths = await getFilePathsInDirectory(outDir, "files", true);
+  const filePaths = await getFilePathsInDirectory(outDir, {
+    filter: "files",
+    recursive: true,
+  });
   const filePathsWithExtension = filePaths.filter((filePath) =>
     filePath.endsWith(".map"),
   );
@@ -104,7 +111,7 @@ export async function fixMonorepoPackageDistDirectory(
 
 /**
  * Helper function to asynchronously get the package names in a monorepo by looking at all of the
- * subdirectories in the "packages" directory.
+ * subdirectories in the "packages" directory that contain a "package.json" file.
  *
  * @param monorepoRoot The full path to the root of the monorepo.
  * @param scriptName Optional. If specified, the package names will be filtered to only include
@@ -115,28 +122,76 @@ export async function getMonorepoPackageNames(
   monorepoRoot: string,
   scriptName?: string,
 ): Promise<readonly string[]> {
-  const packagesPath = path.join(monorepoRoot, "packages");
-  await assertDirectory(
-    packagesPath,
-    `Failed to find the monorepo packages directory at: ${packagesPath}`,
-  );
-
-  const directoryNames = await getFileNamesInDirectory(
-    packagesPath,
-    "directories",
-  );
+  const monorepoPackages = await getMonorepoPackages(monorepoRoot);
 
   if (scriptName === undefined || scriptName === "") {
-    return directoryNames;
+    return monorepoPackages.map(({ directoryName }) => directoryName);
   }
 
-  return await filterAsync(directoryNames, async (directoryName) => {
-    const packageJSONPath = path.join(
-      packagesPath,
-      directoryName,
-      "package.json",
-    );
-    const exists = await isFile(packageJSONPath);
-    return exists && (await packageJSONHasScript(packageJSONPath, scriptName));
+  const packagesWithScript = await filterAsync(
+    monorepoPackages,
+    async ({ packageJSON }) =>
+      await packageJSONHasScript(packageJSON, scriptName),
+  );
+  return packagesWithScript.map(({ directoryName }) => directoryName);
+}
+
+/**
+ * Helper function to build a package of a monorepo: run `tsc`, then remove the other monorepo
+ * packages from the build output with the `fixMonorepoPackageDistDirectory` function.
+ *
+ * This assumes an "outDir" of "dist".
+ *
+ * @param importMetaDirname The value of `import.meta.dirname` (so that this function can find the
+ *                          package root).
+ * @param afterBuild Optional. Extra build steps to run after the TypeScript output is ready.
+ */
+export async function monorepoBuildScript(
+  importMetaDirname: string,
+  afterBuild?: ScriptCallback,
+): Promise<void> {
+  await buildScript(importMetaDirname, async (packageRoot) => {
+    await $({ cwd: packageRoot })`tsc`;
+    await fixMonorepoPackageDistDirectory(packageRoot);
+    await afterBuild?.(packageRoot);
   });
+}
+
+/**
+ * Helper function to lint a package of a monorepo with the `lintCommands` helper function. It
+ * type-checks the package with `tsc`, along with the "scripts" and "tests" directories if they have
+ * a "tsconfig.json" file, and then runs ESLint.
+ *
+ * (Prettier, Knip, and CSpell are not included, since they are run once for the entire monorepo.)
+ *
+ * @param importMetaDirname The value of `import.meta.dirname` (so that this function can find the
+ *                          package root).
+ * @param extraCommands Optional. Additional commands or functions to run at the same time.
+ * @param quiet Optional. If true, will not print the time taken. Defaults to false.
+ */
+export async function monorepoLintCommands(
+  importMetaDirname: string,
+  extraCommands: readonly LintCommand[] = [],
+  quiet = false,
+): Promise<void> {
+  const packageRoot = await getPackageRoot(importMetaDirname);
+  const subprojectCommands = await filterAsync(
+    ["scripts", "tests"],
+    async (directoryName) =>
+      await isFile(path.join(packageRoot, directoryName, "tsconfig.json")),
+  );
+
+  await lintCommands(
+    importMetaDirname,
+    [
+      "tsc --noEmit",
+      ...subprojectCommands.map(
+        (directoryName) =>
+          `tsc --noEmit --project ./${directoryName}/tsconfig.json`,
+      ),
+      "eslint",
+      ...extraCommands,
+    ],
+    quiet,
+  );
 }

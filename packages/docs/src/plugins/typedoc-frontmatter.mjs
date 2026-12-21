@@ -17,15 +17,15 @@ const CUSTOM_PAGE_TITLES = {
 
 const DECLARATION_KINDS = {
   enums: {
-    kind: ReflectionKind.Enum,
+    kinds: [ReflectionKind.Enum],
     label: "Enum",
   },
   interfaces: {
-    kind: ReflectionKind.Interface,
+    kinds: [ReflectionKind.Interface],
     label: "Interface",
   },
   types: {
-    kind: [ReflectionKind.TypeAlias, ReflectionKind.Variable],
+    kinds: [ReflectionKind.TypeAlias, ReflectionKind.Variable],
     label: "Type",
   },
 };
@@ -68,11 +68,9 @@ function getMatchingDeclarationKind(model, moduleName) {
     return undefined;
   }
 
-  const kinds = Array.isArray(declaration.kind) // eslint-disable-line complete/prefer-is-array
-    ? declaration.kind
-    : [declaration.kind];
   const hasMatchingDeclaration = model.children.some(
-    (child) => child.name === moduleName && kinds.includes(child.kind),
+    (child) =>
+      child.name === moduleName && declaration.kinds.includes(child.kind),
   );
 
   return hasMatchingDeclaration ? declaration.label : undefined;

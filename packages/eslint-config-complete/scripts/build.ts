@@ -1,7 +1,5 @@
-import { $, buildScript, fixMonorepoPackageDistDirectory } from "complete-node";
+import { $, monorepoBuildScript } from "complete-node";
 
-await buildScript(import.meta.dirname, async (packageRoot) => {
-  await $`tsc`;
-  await fixMonorepoPackageDistDirectory(packageRoot);
+await monorepoBuildScript(import.meta.dirname, async () => {
   await $`bun run docs`;
 });

@@ -29,12 +29,3 @@ export const TEMPLATE_FILE_RENAMES = new ReadonlyMap([
   ["_gitattributes", ".gitattributes"],
   ["_cspell.config.jsonc", "cspell.config.jsonc"],
 ]);
-
-export const ACTION_YML = "action.yml";
-export const ACTION_YML_TEMPLATE_PATH = path.join(
-  TEMPLATES_DYNAMIC_DIR,
-  ".github",
-  "actions",
-  "setup",
-  ACTION_YML,
-);

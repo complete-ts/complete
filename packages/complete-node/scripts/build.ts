@@ -1,10 +1,3 @@
-import {
-  $,
-  buildScript,
-  fixMonorepoPackageDistDirectory,
-} from "../src/index.js";
+import { monorepoBuildScript } from "../src/index.js";
 
-await buildScript(import.meta.dirname, async (packageRoot) => {
-  await $`tsc`;
-  await fixMonorepoPackageDistDirectory(packageRoot);
-});
+await monorepoBuildScript(import.meta.dirname);

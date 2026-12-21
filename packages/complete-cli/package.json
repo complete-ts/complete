@@ -27,7 +27,7 @@
     "build": "bun ./scripts/build.ts",
     "lint": "bun ./scripts/lint.ts",
     "start": "bun ./src/main.ts",
-    "test": "bun test"
+    "test": "bun test ./tests"
   },
   "dependencies": {
     "@clack/prompts": "catalog:",
@@ -45,6 +45,6 @@
     "typescript": "catalog:"
   },
   "engines": {
-    "node": ">= 20.11.0"
+    "node": ">= 22.0.0"
   }
 }

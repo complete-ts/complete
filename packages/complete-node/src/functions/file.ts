@@ -13,6 +13,18 @@ import path from "node:path";
 import { pipeline } from "node:stream/promises";
 import { writeFile } from "./readWrite.js";
 
+/** The options for the `getFileNamesInDirectory` function. */
+export interface GetFileNamesInDirectoryOptions {
+  /** If specified, will only return this type of file. Default is both files and directories. */
+  readonly filter?: "files" | "directories";
+
+  /** If true, will include files in all subdirectories. Default is false. */
+  readonly recursive?: boolean;
+
+  /** If true, will return the full file paths instead of just the file names. Default is false. */
+  readonly paths?: boolean;
+}
+
 /** Helper function to throw an error if the provided path is not a directory. */
 export async function assertDirectory(
   directoryPath: string,
@@ -115,7 +127,10 @@ export async function exists(filePath: string): Promise<boolean> {
 export async function getDirectoryHashSHA1(
   directoryPath: string,
 ): Promise<string> {
-  const filePaths = await getFilePathsInDirectory(directoryPath, "files", true);
+  const filePaths = await getFilePathsInDirectory(directoryPath, {
+    filter: "files",
+    recursive: true,
+  });
 
   const fileEntries = await mapAsync(filePaths, async (filePath) => {
     const relativePath = path
@@ -156,18 +171,14 @@ export async function getFileHashSHA1(filePath: string): Promise<string> {
  * Helper function to asynchronously get the file names or file paths inside of a directory.
  *
  * @param directoryPath The path to the directory.
- * @param filter Optional. If specified, will only return this type of file.
- * @param recursive Optional. If true, will include files in all subdirectories. Default is false.
- * @param paths Optional. If true, will return the full file paths instead of just the file names.
- *              Default is false.
+ * @param options Optional. See `GetFileNamesInDirectoryOptions`.
  * @throws If there is an error when checking the directory.
  */
 export async function getFileNamesInDirectory(
   directoryPath: string,
-  filter?: "files" | "directories",
-  recursive = false,
-  paths = false,
+  options: GetFileNamesInDirectoryOptions = {},
 ): Promise<readonly string[]> {
+  const { filter, recursive = false, paths = false } = options;
   let fileEntries: Dirent[];
   try {
     fileEntries = await fs.readdir(directoryPath, {
@@ -254,17 +265,18 @@ export async function getFilePath(
  * Helper function to asynchronously get the file paths inside of a directory.
  *
  * @param directoryPath The path to the directory.
- * @param filter Optional. If specified, will only return this type of file. Defaults to returning
- *               both files and directories.
- * @param recursive Optional. If true, will include files in all subdirectories. Default is false.
+ * @param options Optional. See `GetFileNamesInDirectoryOptions`. (The `paths` option is always
+ *                true.)
  * @throws If there is an error when checking the directory.
  */
 export async function getFilePathsInDirectory(
   directoryPath: string,
-  filter?: "files" | "directories",
-  recursive = false,
+  options: Omit<GetFileNamesInDirectoryOptions, "paths"> = {},
 ): Promise<readonly string[]> {
-  return await getFileNamesInDirectory(directoryPath, filter, recursive, true);
+  return await getFileNamesInDirectory(directoryPath, {
+    ...options,
+    paths: true,
+  });
 }
 
 /** Helper function to asynchronously check if the provided path exists and is a directory. */
@@ -421,7 +433,10 @@ export async function renameFileExtensions(
   const srcFileExtensionWithPeriod = `.${srcFileExtension}`;
   const dstFileExtensionWithPeriod = `.${dstFileExtension}`;
 
-  const filePaths = await getFilePathsInDirectory(directoryPath, "files", true);
+  const filePaths = await getFilePathsInDirectory(directoryPath, {
+    filter: "files",
+    recursive: true,
+  });
   const filePathsWithExtension = filePaths.filter((filePath) =>
     filePath.endsWith(srcFileExtensionWithPeriod),
   );

@@ -30,7 +30,7 @@ import tseslint from "typescript-eslint";
 const PACKAGE_ROOT = path.resolve(import.meta.dirname, "..");
 const PACKAGE_NAME = path.basename(PACKAGE_ROOT);
 const BASE_CONFIGS_PATH = path.join(PACKAGE_ROOT, "src", "base");
-export const README_PATH = path.join(PACKAGE_ROOT, "website-root.md");
+export const WEBSITE_ROOT_PATH = path.join(PACKAGE_ROOT, "website-root.md");
 
 // -------------------------------------------------------------------------------------------------
 
@@ -222,7 +222,18 @@ interface RuleSection {
   readonly headerTitle: string;
   readonly pluginURL: string;
   readonly ruleURL: string;
-  readonly upstreamImport: unknown;
+
+  /**
+   * Gets every rule of the upstream plugin, so that the base config can be checked for missing or
+   * deprecated rules. Undefined for base configs that only turn on a few rules on purpose.
+   */
+  readonly getUpstreamRules: (() => readonly string[]) | undefined;
+
+  /**
+   * The rules to list for a plugin that has no base config because its own recommended config is
+   * used instead.
+   */
+  readonly listedRuleNames?: readonly string[];
 }
 
 interface BaseConfig {
@@ -243,14 +254,14 @@ const RULE_SECTIONS = [
     headerTitle: "Core ESLint Rules",
     pluginURL: "https://eslint.org/docs/latest/rules/",
     ruleURL: "https://eslint.org/docs/latest/rules/__RULE_NAME__",
-    upstreamImport: esLintJS,
+    getUpstreamRules: () => getAllRulesFromCoreESLint(esLintJS),
   },
   {
     configName: "typescript-eslint",
     headerTitle: "`@typescript-eslint` Rules",
     pluginURL: "https://typescript-eslint.io/rules/",
     ruleURL: "https://typescript-eslint.io/rules/__RULE_NAME__/",
-    upstreamImport: tseslint,
+    getUpstreamRules: () => getAllRulesFromTSESLint(tseslint),
   },
   {
     configName: "import-x",
@@ -258,7 +269,8 @@ const RULE_SECTIONS = [
     pluginURL: "https://github.com/un-ts/eslint-plugin-import-x",
     ruleURL:
       "https://github.com/un-ts/eslint-plugin-import-x/blob/master/docs/rules/__RULE_NAME__.md",
-    upstreamImport: esLintPluginImportX,
+    getUpstreamRules: () =>
+      getAllRulesFromPlugin("import-x", esLintPluginImportX),
   },
   {
     configName: "jsdoc",
@@ -266,7 +278,7 @@ const RULE_SECTIONS = [
     pluginURL: "https://github.com/gajus/eslint-plugin-jsdoc",
     ruleURL:
       "https://github.com/gajus/eslint-plugin-jsdoc/blob/main/docs/rules/__RULE_NAME__.md",
-    upstreamImport: esLintPluginJSDoc,
+    getUpstreamRules: () => getAllRulesFromPlugin("jsdoc", esLintPluginJSDoc),
   },
   {
     configName: "n",
@@ -274,14 +286,15 @@ const RULE_SECTIONS = [
     pluginURL: "https://github.com/eslint-community/eslint-plugin-n",
     ruleURL:
       "https://github.com/eslint-community/eslint-plugin-n/blob/master/docs/rules/__RULE_NAME__.md",
-    upstreamImport: esLintPluginN,
+    getUpstreamRules: () => getAllRulesFromPlugin("n", esLintPluginN),
   },
   {
     configName: "perfectionist",
     headerTitle: getPluginHeaderTitle("perfectionist"),
     pluginURL: "https://perfectionist.dev/rules",
     ruleURL: "https://perfectionist.dev/rules/__RULE_NAME__",
-    upstreamImport: esLintPluginPerfectionist,
+    getUpstreamRules: () =>
+      getAllRulesFromPlugin("perfectionist", esLintPluginPerfectionist),
   },
   {
     configName: "regexp",
@@ -289,7 +302,14 @@ const RULE_SECTIONS = [
     pluginURL: "https://github.com/ota-meshi/eslint-plugin-regexp",
     ruleURL:
       "https://github.com/ota-meshi/eslint-plugin-regexp/blob/master/docs/rules/__RULE_NAME__.md",
-    upstreamImport: esLintPluginRegexp,
+    getUpstreamRules: () => getAllRulesFromPlugin("regexp", esLintPluginRegexp),
+  },
+  {
+    configName: "stylistic",
+    headerTitle: "`@stylistic` Rules",
+    pluginURL: "https://eslint.style/",
+    ruleURL: "https://eslint.style/rules/__RULE_NAME__",
+    getUpstreamRules: undefined,
   },
   {
     configName: "unicorn",
@@ -297,7 +317,8 @@ const RULE_SECTIONS = [
     pluginURL: "https://github.com/sindresorhus/eslint-plugin-unicorn",
     ruleURL:
       "https://github.com/sindresorhus/eslint-plugin-unicorn/blob/main/docs/rules/__RULE_NAME__.md",
-    upstreamImport: esLintPluginUnicorn,
+    getUpstreamRules: () =>
+      getAllRulesFromPlugin("unicorn", esLintPluginUnicorn),
   },
   {
     configName: "complete",
@@ -305,7 +326,8 @@ const RULE_SECTIONS = [
     pluginURL: "https://complete-ts.github.io/eslint-plugin-complete",
     ruleURL:
       "https://complete-ts.github.io/eslint-plugin-complete/rules/__RULE_NAME__",
-    upstreamImport: esLintPluginComplete,
+    getUpstreamRules: undefined,
+    listedRuleNames: Object.keys(esLintPluginComplete.rules),
   },
 ] as const satisfies readonly RuleSection[];
 
@@ -321,7 +343,7 @@ export async function setReadmeRules(quiet: boolean): Promise<void> {
   const rulesTable = sections.map((section) => section.markdown).join("");
 
   await setMarkdownContentInsideHTMLMarker(
-    README_PATH,
+    WEBSITE_ROOT_PATH,
     rulesTable,
     "RULES_TABLE",
     PACKAGE_ROOT,
@@ -335,7 +357,7 @@ export async function setReadmeRules(quiet: boolean): Promise<void> {
   }
 
   if (!quiet) {
-    console.log(`Successfully filled: ${README_PATH}`);
+    console.log(`Successfully filled: ${WEBSITE_ROOT_PATH}`);
   }
 }
 
@@ -347,15 +369,12 @@ async function getMarkdownRuleSection(ruleSection: RuleSection): Promise<{
   readonly markdown: string;
   readonly problems: readonly string[];
 }> {
-  const { configName, headerTitle, pluginURL, ruleURL, upstreamImport } =
+  const { configName, headerTitle, pluginURL, ruleURL, getUpstreamRules } =
     ruleSection;
   const header = getMarkdownHeader(headerTitle, pluginURL);
 
-  // The only config that we use an upstream config with is "eslint-plugin-complete" in order to
-  // avoid rule duplication.
-  if (configName === "complete") {
-    const ruleNames = Object.keys(esLintPluginComplete.rules).toSorted();
-    const rows = ruleNames.map((ruleName) =>
+  if (ruleSection.listedRuleNames !== undefined) {
+    const rows = ruleSection.listedRuleNames.toSorted().map((ruleName) =>
       getMarkdownTableRow(ruleName, ruleURL, {
         enabled: true,
         comments: "",
@@ -370,11 +389,10 @@ async function getMarkdownRuleSection(ruleSection: RuleSection): Promise<{
   }
 
   const baseConfig = await getBaseConfig(configName);
-  const problems = auditBaseConfigRules(
-    configName,
-    upstreamImport,
-    baseConfig.rules,
-  );
+  const problems =
+    getUpstreamRules === undefined
+      ? []
+      : auditBaseConfigRules(getUpstreamRules(), baseConfig.rules);
 
   const ruleNames = Object.keys(baseConfig.rules).toSorted();
   const rows = ruleNames.map((ruleName) =>
@@ -437,15 +455,9 @@ async function getBaseConfig(configName: string): Promise<BaseConfig> {
  * code.
  */
 function auditBaseConfigRules(
-  configName: string,
-  upstreamImport: unknown,
+  allRules: readonly string[],
   baseRules: ReadonlyRecord<string, Readonly<Linter.RuleEntry>>,
 ): readonly string[] {
-  if (!isObject(upstreamImport)) {
-    throw new Error(`Failed to parse the import for: ${configName}`);
-  }
-
-  const allRules = getAllRulesFromImport(configName, upstreamImport);
   const problems: string[] = [];
 
   // Go through every upstream rule.
@@ -472,79 +484,39 @@ function auditBaseConfigRules(
   return problems;
 }
 
-function getAllRulesFromImport(
-  pluginName: string,
-  upstreamImport: ReadonlyRecord<string, unknown>,
-): readonly string[] {
-  // The core ESLint rules are a special case.
-  if (pluginName === "eslint") {
-    return getAllRulesFromCoreESLint(pluginName, upstreamImport);
-  }
-
-  // The "typescript-eslint" plugin is a special case (since it uses the flat config).
-  return pluginName === "typescript-eslint"
-    ? getAllRulesFromTSESLint(pluginName, upstreamImport)
-    : getAllRulesFromOldPlugin(pluginName, upstreamImport);
-}
-
 function getAllRulesFromCoreESLint(
-  configName: string,
-  upstreamImport: ReadonlyRecord<string, unknown>,
+  esLintJSImport: typeof esLintJS,
 ): readonly string[] {
-  // The core ESLint import only has a "configs" property and nothing else.
-  const { configs } = upstreamImport;
-  if (!isObject(configs)) {
-    throw new Error(`Failed to parse the configs for: ${configName}`);
-  }
-
-  // There are only "all" and "recommended" configs.
-  const { all } = configs;
-  if (!isObject(all)) {
-    throw new Error(`Failed to parse the "all" config for: ${configName}`);
-  }
-
-  const { rules } = all;
-  if (!isObject(rules)) {
-    throw new Error(
-      `Failed to parse the "all" config rules for: ${configName}`,
-    );
-  }
-
   // The "all" config does not contain deprecated rules.
   // https://discord.com/channels/688543509199716507/1286660477912612906
-  return Object.keys(rules);
+  return Object.keys(esLintJSImport.configs.all.rules);
 }
 
 function getAllRulesFromTSESLint(
-  pluginName: string,
-  upstreamImport: ReadonlyRecord<string, unknown>,
+  tseslintImport: typeof tseslint,
 ): readonly string[] {
-  const { plugin } = upstreamImport;
-  if (!isObject(plugin)) {
-    throw new Error(`Failed to parse the "plugin" property for: ${pluginName}`);
-  }
-
-  const { rules } = plugin;
+  const { plugin } = tseslintImport;
+  const rules = "rules" in plugin ? plugin.rules : undefined;
   if (!isObject(rules)) {
-    throw new Error(`Failed to parse the "rules" property for: ${pluginName}`);
+    throw new Error('Failed to parse the rules for: "typescript-eslint"');
   }
 
-  // The plugin name is equal to "typescript-eslint", but the proper prefer includes an "@".
+  // The plugin name is equal to "typescript-eslint", but the proper prefix includes an "@".
   return Object.keys(rules).map((rule) => `@typescript-eslint/${rule}`);
 }
 
-function getAllRulesFromOldPlugin(
-  configName: string,
-  upstreamImport: ReadonlyRecord<string, unknown>,
+function getAllRulesFromPlugin(
+  pluginName: string,
+  plugin: { readonly rules?: unknown },
 ): readonly string[] {
-  const { rules } = upstreamImport;
+  const { rules } = plugin;
   if (!isObject(rules)) {
-    throw new Error(`Failed to parse the rules for: ${configName}`);
+    throw new Error(`Failed to parse the rules for: ${pluginName}`);
   }
 
   return Object.entries(rules)
     .filter(([, rule]) => !isDeprecatedRule(rule))
-    .map(([rule]) => `${configName}/${rule}`);
+    .map(([rule]) => `${pluginName}/${rule}`);
 }
 
 function isDeprecatedRule(rule: unknown): boolean {

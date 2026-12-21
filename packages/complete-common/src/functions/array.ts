@@ -81,15 +81,13 @@ export function arrayRemoveAllInPlace<T>(
 ): boolean {
   const elementsToRemoveSet = new ReadonlySet(elementsToRemove);
   const originalLength = array.length;
-  const lastIndex = array.length - 1;
 
-  for (const [reversedIndex, element] of array.toReversed().entries()) {
-    if (elementsToRemoveSet.has(element)) {
-      array.splice(lastIndex - reversedIndex, 1);
-    }
-  }
+  const keptElements = array.filter(
+    (element) => !elementsToRemoveSet.has(element),
+  );
+  array.splice(0, originalLength, ...keptElements);
 
-  return array.length < originalLength;
+  return keptElements.length < originalLength;
 }
 
 /**

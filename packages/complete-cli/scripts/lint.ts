@@ -1,35 +1,30 @@
-import { diff, lintCommands, readFile } from "complete-node";
+import { assertObject } from "complete-common";
+import { getPackageJSON, monorepoLintCommands } from "complete-node";
 import path from "node:path";
+import { LOCKED_DEPENDENCIES } from "../src/commands/init/lockedDependencies.js";
 
-const PACKAGE_ROOT = path.resolve(import.meta.dirname, "..");
-const GITIGNORE_FILE_NAME = "Node.gitignore";
-const GITIGNORE_FILE_PATH = path.join(
-  PACKAGE_ROOT,
-  "file-templates",
-  "dynamic",
-  GITIGNORE_FILE_NAME,
-);
-const GITIGNORE_URL = `https://raw.githubusercontent.com/github/gitignore/master/${GITIGNORE_FILE_NAME}`;
+const REPO_ROOT = path.resolve(import.meta.dirname, "..", "..", "..");
 
-await lintCommands(import.meta.dirname, [
-  "tsc --noEmit",
-  "tsc --noEmit --project ./scripts/tsconfig.json",
-  "tsc --noEmit --project ./tests/tsconfig.json",
-  "eslint",
-  ["checkGitIgnoreUpdates", checkGitIgnoreUpdates],
+await monorepoLintCommands(import.meta.dirname, [
+  ["checkLockedDependencies", checkLockedDependencies],
 ]);
 
-async function checkGitIgnoreUpdates() {
-  const localGitIgnore = await readFile(GITIGNORE_FILE_PATH);
-  const response = await fetch(GITIGNORE_URL);
-  const remoteGitIgnore = await response.text();
+/**
+ * The versions locked in new projects must match the versions that this monorepo uses, so that they
+ * are updated together.
+ */
+async function checkLockedDependencies() {
+  const { workspaces } = await getPackageJSON(REPO_ROOT);
+  assertObject(workspaces, 'Failed to find the "workspaces" field.');
+  const { catalog } = workspaces;
+  assertObject(catalog, 'Failed to find the "workspaces.catalog" field.');
 
-  if (localGitIgnore === remoteGitIgnore) {
-    return;
+  for (const { name, version } of LOCKED_DEPENDENCIES) {
+    const catalogVersion = catalog[name];
+    if (catalogVersion !== version) {
+      throw new Error(
+        `The locked version of "${name}" is "${version}", but the monorepo catalog has: ${catalogVersion}`,
+      );
+    }
   }
-
-  diff(localGitIgnore, remoteGitIgnore);
-  throw new Error(
-    `There is a new "${GITIGNORE_FILE_NAME}" file. Get it at: ${GITIGNORE_URL}`,
-  );
 }

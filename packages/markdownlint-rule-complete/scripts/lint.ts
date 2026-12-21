@@ -1,5 +1,9 @@
 import { assertArrayString, assertObject } from "complete-common";
-import { getFileNamesInDirectory, getJSONC, lintCommands } from "complete-node";
+import {
+  getFileNamesInDirectory,
+  getJSONC,
+  monorepoLintCommands,
+} from "complete-node";
 import path from "node:path";
 import rules from "../src/index.js";
 
@@ -17,11 +21,7 @@ const MARKDOWNLINT_CLI2_CONFIG_PATH = path.join(
   ".markdownlint-cli2.jsonc",
 );
 
-await lintCommands(import.meta.dirname, [
-  "tsc --noEmit",
-  "tsc --noEmit --project ./scripts/tsconfig.json",
-  "tsc --noEmit --project ./tests/tsconfig.json",
-  "eslint",
+await monorepoLintCommands(import.meta.dirname, [
   ["checkRuleRegistrations", checkRuleRegistrations],
 ]);
 
@@ -30,10 +30,9 @@ await lintCommands(import.meta.dirname, [
  * "markdownlint-config-complete" config, and the "customRules" of the monorepo markdownlint config.
  */
 async function checkRuleRegistrations() {
-  const ruleFileNames = await getFileNamesInDirectory(
-    RULES_DIRECTORY_PATH,
-    "files",
-  );
+  const ruleFileNames = await getFileNamesInDirectory(RULES_DIRECTORY_PATH, {
+    filter: "files",
+  });
   const ruleFileRuleNames = ruleFileNames.map((fileName) =>
     path.basename(fileName, ".ts"),
   );

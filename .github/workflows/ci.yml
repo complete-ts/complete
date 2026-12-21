@@ -6,23 +6,33 @@ permissions:
   contents: read
 
 jobs:
-  get-build-packages:
+  get-packages:
     runs-on: ubuntu-latest
     outputs:
-      package-names: ${{ steps.set-matrix.outputs.package-names }}
+      build-package-names: ${{ steps.build.outputs.package-names }}
+      lint-package-names: ${{ steps.lint.outputs.package-names }}
+      test-package-names: ${{ steps.test.outputs.package-names }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - id: set-matrix
+      - id: build
         uses: complete-ts/get-package-names@de3f3b10ed6f849de08083988da6f18ca6356e6b # v1
         with:
           script-name: build
+      - id: lint
+        uses: complete-ts/get-package-names@de3f3b10ed6f849de08083988da6f18ca6356e6b # v1
+        with:
+          script-name: lint
+      - id: test
+        uses: complete-ts/get-package-names@de3f3b10ed6f849de08083988da6f18ca6356e6b # v1
+        with:
+          script-name: test
 
   build:
-    needs: get-build-packages
+    needs: get-packages
     runs-on: ubuntu-latest
     strategy:
       matrix:
-        package-name: ${{ fromJson(needs.get-build-packages.outputs.package-names) }}
+        package-name: ${{ fromJson(needs.get-packages.outputs.build-package-names) }}
       fail-fast: false
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -37,23 +47,12 @@ jobs:
           path: ./packages/docs/dist
           include-hidden-files: true
 
-  get-lint-packages:
-    runs-on: ubuntu-latest
-    outputs:
-      package-names: ${{ steps.set-matrix.outputs.package-names }}
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - id: set-matrix
-        uses: complete-ts/get-package-names@de3f3b10ed6f849de08083988da6f18ca6356e6b # v1
-        with:
-          script-name: lint
-
   lint:
-    needs: get-lint-packages
+    needs: get-packages
     runs-on: ubuntu-latest
     strategy:
       matrix:
-        package-name: ${{ fromJson(needs.get-lint-packages.outputs.package-names) }}
+        package-name: ${{ fromJson(needs.get-packages.outputs.lint-package-names) }}
       fail-fast: false
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -61,23 +60,12 @@ jobs:
       - working-directory: ./packages/${{ matrix.package-name }}
         run: bun run lint
 
-  get-test-packages:
-    runs-on: ubuntu-latest
-    outputs:
-      package-names: ${{ steps.set-matrix.outputs.package-names }}
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - id: set-matrix
-        uses: complete-ts/get-package-names@de3f3b10ed6f849de08083988da6f18ca6356e6b # v1
-        with:
-          script-name: test
-
   test:
-    needs: get-test-packages
+    needs: get-packages
     runs-on: ubuntu-latest
     strategy:
       matrix:
-        package-name: ${{ fromJson(needs.get-test-packages.outputs.package-names) }}
+        package-name: ${{ fromJson(needs.get-packages.outputs.test-package-names) }}
       fail-fast: false
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

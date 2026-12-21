@@ -22,20 +22,14 @@ import {
   updatePackageJSONDependenciesMonorepo,
   updatePackageJSONDependenciesMonorepoChildren,
 } from "./monorepoUpdate.js";
-import {
-  getPackageJSONScripts,
-  getPackageJSONVersion,
-  packageJSONHasCatalog,
-} from "./packageJSON.js";
+import { getPackageJSONVersion } from "./packageJSON.js";
 import {
   getPackageManagerForProject,
   getPackageManagerInstallArgs,
   getPackageManagerLockFileName,
-  getPackageManagerPublishCommand,
-  getPackageManagerRunArgs,
 } from "./packageManager.js";
+import { publishPackage, runPackageScripts } from "./publish.js";
 import { printSuccess } from "./scriptHelpers.js";
-import { updatePackageJSONDependencies } from "./update.js";
 import { getArgs } from "./utils.js";
 
 enum VersionBump {
@@ -117,7 +111,6 @@ export async function monorepoPublish(
   }
 
   const $monorepo = $({ cwd: monorepoRoot });
-  const $package = $({ cwd: packagePath });
 
   // Validate that we can push and pull to the repository.
   await $monorepo`git pull --quiet`;
@@ -132,20 +125,11 @@ export async function monorepoPublish(
 
   // Before bumping the version, check to see if this package builds and lints and tests (so that we
   // can avoid unnecessary version bumps).
-  const scripts = await getPackageJSONScripts(packagePath);
-  if (scripts !== undefined) {
-    for (const scriptName of PACKAGE_SCRIPTS_THAT_MUST_PASS) {
-      const scriptCommand = scripts[scriptName];
-      if (typeof scriptCommand !== "string") {
-        continue;
-      }
-
-      // If we run the scripts at the same time, then ESLint will fail with strange errors.
-      const runArgs = getPackageManagerRunArgs(packageManager, scriptName);
-      // eslint-disable-next-line no-await-in-loop
-      await $package`${runArgs}`;
-    }
-  }
+  await runPackageScripts(
+    packagePath,
+    packageManager,
+    PACKAGE_SCRIPTS_THAT_MUST_PASS,
+  );
 
   const isDev = versionBump === VersionBump.dev;
 
@@ -183,13 +167,8 @@ export async function monorepoPublish(
   // (Defer doing a "git push" until the end so that we only trigger a single CI run.)
 
   // Upload the package to npm.
-  const command = getPackageManagerPublishCommand(packageManager);
   const npmTag = isDev ? "next" : "latest";
-  // - The "--access=public" flag is only technically needed for the first publish (unless the
-  //   package is a scoped package), but it is saved here for posterity.
-  // - The "--ignore-scripts" flag is needed since the "npm publish" command will run the "publish"
-  //   script in the "package.json" file, causing an infinite loop.
-  await $package`${command} publish --access=public --ignore-scripts --tag=${npmTag}`;
+  await publishPackage(packagePath, packageManager, npmTag);
 
   printSuccess(
     startTime,
@@ -200,13 +179,7 @@ export async function monorepoPublish(
   if (updateMonorepo) {
     // Finally, check for dependency updates to ensure that we keep the monorepo up to date.
     console.log("Checking for monorepo updates...");
-    const monorepoPackageJSONPath = path.join(monorepoRoot, "package.json");
-    const monorepoUsesCatalog = await packageJSONHasCatalog(
-      monorepoPackageJSONPath,
-    );
-    await (monorepoUsesCatalog
-      ? updatePackageJSONDependencies(monorepoRoot)
-      : updatePackageJSONDependenciesMonorepo(importMetaDirname));
+    await updatePackageJSONDependenciesMonorepo(importMetaDirname);
   } else {
     // Even though we are not updating the dependencies in the root "package.json" file, we still
     // have to bump the version of monorepo packages that are in other package's "package.json"

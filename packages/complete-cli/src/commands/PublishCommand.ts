@@ -5,12 +5,14 @@ import {
   $,
   fatalError,
   getPackageJSONFieldsMandatory,
-  getPackageManagerForProject,
+  getPackageManagerForProjectOrDefault,
   getPackageManagerInstallArgs,
   getPackageManagerPublishCommand,
   isFile,
   isGitDirectoryClean,
   isGitRepository,
+  publishPackage,
+  runPackageScripts,
   updatePackageJSONDependencies,
 } from "complete-node";
 import { CWD, DEFAULT_PACKAGE_MANAGER } from "../constants.js";
@@ -39,8 +41,10 @@ export class PublishCommand extends Command {
 
   async execute(): Promise<void> {
     validateVersionBumpType(this.versionBumpType);
-    const packageManager =
-      (await getPackageManagerForProject(CWD)) ?? DEFAULT_PACKAGE_MANAGER;
+    const packageManager = await getPackageManagerForProjectOrDefault(
+      CWD,
+      DEFAULT_PACKAGE_MANAGER,
+    );
     await validate(packageManager);
     await prePublish(
       this.versionBumpType,
@@ -114,9 +118,12 @@ async function prePublish(
   await updateDependencies(skipUpdate, dryRun, packageManager);
   await incrementVersion(versionBumpType);
 
-  await tryRunPackageScript("build", packageManager);
-  if (!skipLint) {
-    await tryRunPackageScript("lint", packageManager);
+  const scriptNames = skipLint ? ["build"] : ["build", "lint"];
+  try {
+    await runPackageScripts(CWD, packageManager, scriptNames);
+  } catch (error) {
+    await revertChanges(packageManager);
+    throw error;
   }
 }
 
@@ -130,17 +137,10 @@ async function updateDependencies(
   }
 
   console.log('Updating dependencies in the "package.json" file...');
-  const hasNewDependencies = await updatePackageJSONDependencies(
-    undefined,
-    false,
-  );
-  if (!hasNewDependencies) {
-    return;
-  }
-
-  const installArgs = getPackageManagerInstallArgs(packageManager);
-  await $`${installArgs}`;
-  if (!dryRun) {
+  const hasNewDependencies = await updatePackageJSONDependencies(CWD, {
+    defaultPackageManager: packageManager,
+  });
+  if (hasNewDependencies && !dryRun) {
     await gitCommitAllAndPush("chore: update dependencies");
   }
 }
@@ -163,23 +163,6 @@ async function incrementVersion(versionBumpType: string) {
   // managers. The "--no-git-tag-version" flag will prevent npm from both making a commit and adding
   // a tag. (`bun version` is not implemented.)
   await $`npm version ${versionBumpType} --no-git-tag-version`;
-}
-
-async function tryRunPackageScript(
-  scriptName: string,
-  packageManager: PackageManager,
-) {
-  console.log(`Running: ${scriptName}`);
-
-  const $$ = $({ reject: false });
-  const { exitCode } = await $$`${packageManager} run ${scriptName}`;
-
-  if (exitCode === 0) {
-    return;
-  }
-
-  await revertChanges(packageManager);
-  fatalError(`Failed to run "${scriptName}".`);
 }
 
 /**
@@ -205,13 +188,7 @@ async function publish(dryRun: boolean, packageManager: PackageManager) {
     const commitMessage = `chore: release ${version}`;
     await gitCommitAllAndPush(commitMessage);
 
-    const command = getPackageManagerPublishCommand(packageManager);
-
-    // - The "--access=public" flag is only technically needed for the first publish (unless the
-    //   package is a scoped package), but it is saved here for posterity.
-    // - The "--ignore-scripts" flag is needed since the "npm publish" command will run the
-    //   "publish" script in the "package.json" file, causing an infinite loop.
-    await $`${command} publish --access=public --ignore-scripts`;
+    await publishPackage(CWD, packageManager);
   }
 
   const dryRunSuffix = dryRun ? " (dry-run)" : "";

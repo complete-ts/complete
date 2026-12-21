@@ -113,15 +113,20 @@ export async function getPackageManagerForProject(
 
 /**
  * Helper function to look at the lock files in a given directory in order to infer the package
- * manager being used for the project. If no lock files are found, npm is returned.
+ * manager being used for the project. If no lock files are found, the default package manager is
+ * returned.
  *
+ * @param packageRoot The directory to look for lock files in.
+ * @param defaultPackageManager Optional. The package manager to return if no lock files are found.
+ *                              Default is npm.
  * @throws If two or more lock files were found.
  */
 export async function getPackageManagerForProjectOrDefault(
   packageRoot: string,
+  defaultPackageManager = PackageManager.npm,
 ): Promise<PackageManager> {
   const packageManager = await getPackageManagerForProject(packageRoot);
-  return packageManager ?? PackageManager.npm;
+  return packageManager ?? defaultPackageManager;
 }
 
 /**

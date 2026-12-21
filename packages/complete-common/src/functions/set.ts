@@ -17,9 +17,7 @@ export function addSetsToSet<T>(
   ...setsToAdd: ReadonlyArray<ReadonlySet<T>>
 ): void {
   for (const set of setsToAdd) {
-    for (const value of set) {
-      mainSet.add(value);
-    }
+    setAdd(mainSet, ...set);
   }
 }
 

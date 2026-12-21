@@ -27,10 +27,8 @@ const EMOJI_REGEX = /\p{Extended_Pictographic}|[#*0-9]\u{FE0F}?\u{20E3}/v;
 
 const NON_PRINTABLE_EXCEPT_NEWLINE_AND_TAB_GLOBAL_REGEX = /[\p{C}--[\t\n]]/gv;
 const KEBAB_CASE_REGEX = /^[\da-z]+(?:-[\da-z]+)*$/v;
-const SEMANTIC_VERSION_PREFIX_REGEX =
-  /^v*(?<major>\d+)\.(?<minor>\d+)\.(?<patch>\d+)/v;
-const SEMANTIC_VERSION_STRICT_REGEX =
-  /^v?\d+\.\d+\.\d+(?:-[\d\-.A-Za-z]+)?(?:\+[\d\-.A-Za-z]+)?$/v;
+const SEMANTIC_VERSION_REGEX =
+  /^v?(?<major>\d+)\.(?<minor>\d+)\.(?<patch>\d+)(?:-[\d\-.A-Za-z]+)?(?:\+[\d\-.A-Za-z]+)?$/v;
 const WHITESPACE_REGEX = /\s/v;
 const WHITESPACE_GLOBAL_REGEX = /\s/gv;
 const TITLE_CASE_BOUNDARY_REGEX = /(?<=[\da-z])(?=[A-Z])/gv;
@@ -151,7 +149,7 @@ export function isLowerCase(string: string): boolean {
  * @see https://semver.org/
  */
 export function isSemanticVersion(versionString: string): boolean {
-  return SEMANTIC_VERSION_STRICT_REGEX.test(versionString);
+  return SEMANTIC_VERSION_REGEX.test(versionString);
 }
 
 /** Helper function to test if a string contains only uppercase ASCII letters (A through Z). */
@@ -218,7 +216,7 @@ export function normalizeString(string: string): string {
 export function parseSemanticVersion(
   versionString: string,
 ): SemanticVersion | undefined {
-  const match = SEMANTIC_VERSION_PREFIX_REGEX.exec(versionString);
+  const match = SEMANTIC_VERSION_REGEX.exec(versionString);
   if (match === null || match.groups === undefined) {
     return undefined;
   }

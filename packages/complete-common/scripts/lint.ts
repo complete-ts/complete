@@ -1,9 +1,3 @@
-import { lintCommands } from "complete-node";
+import { monorepoLintCommands } from "complete-node";
 
-await lintCommands(import.meta.dirname, [
-  "tsc --noEmit",
-  "tsc --noEmit --project ./scripts/tsconfig.json",
-  "tsc --noEmit --project ./tests/tsconfig.json",
-  "eslint",
-  "bun run docs",
-]);
+await monorepoLintCommands(import.meta.dirname, ["bun run docs"]);

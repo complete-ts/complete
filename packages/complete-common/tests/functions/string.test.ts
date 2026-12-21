@@ -317,6 +317,8 @@ describe("parseSemanticVersion", () => {
     equal(parseSemanticVersion("1.2"), undefined);
     equal(parseSemanticVersion("foo"), undefined);
     equal(parseSemanticVersion("a1.2.3"), undefined);
+    equal(parseSemanticVersion("vv1.2.3"), undefined);
+    equal(parseSemanticVersion("1.2.3garbage"), undefined);
   });
 });
 

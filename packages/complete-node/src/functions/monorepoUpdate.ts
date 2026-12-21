@@ -4,12 +4,7 @@
  * @module
  */
 
-import {
-  assertDefined,
-  assertStringNotEmpty,
-  filterMapAsync,
-  mapAsync,
-} from "complete-common";
+import { assertDefined, assertStringNotEmpty, mapAsync } from "complete-common";
 import path from "node:path";
 import { getPackageRoot } from "../internal.js";
 import type {
@@ -21,14 +16,12 @@ import {
   getMonorepoChildPendingUpdates,
   getUnusedMonorepoDependencies,
 } from "../monorepoChildUpdates.js";
-import { isFile } from "./file.js";
-import { getMonorepoPackageNames } from "./monorepo.js";
+import { getMonorepoPackages } from "../monorepoPackages.js";
 import {
-  getPackageJSON,
   getPackageJSONDependencies,
   packageJSONHasCatalog,
 } from "./packageJSON.js";
-import { writeFile } from "./readWrite.js";
+import { writeJSON } from "./readWrite.js";
 import { updatePackageJSONDependencies } from "./update.js";
 
 /**
@@ -92,9 +85,7 @@ export async function updatePackageJSONDependenciesMonorepo(
   // First, update the main "package.json" at the root of the monorepo.
   const monorepoPackageJSONChanged = await updatePackageJSONDependencies(
     monorepoRoot,
-    true,
-    false,
-    packagesWithoutCooldown,
+    { packagesWithoutCooldown },
   );
 
   // Second, check to see if child "package.json" dependencies are up to date.
@@ -146,11 +137,7 @@ export async function updatePackageJSONDependenciesMonorepoChildren(
   );
 
   // Second, get the child "package.json" files.
-  const monorepoPackageNames = await getMonorepoPackageNames(monorepoRoot);
-  const childPackageMap = await getMonorepoChildPackageMap(
-    monorepoRoot,
-    monorepoPackageNames,
-  );
+  const childPackageMap = await getMonorepoChildPackageMap(monorepoRoot);
 
   // Third, validate that all of the root monorepo dependencies are being used.
   const unusedMonorepoDependencies = getUnusedMonorepoDependencies(
@@ -189,25 +176,11 @@ export async function updatePackageJSONDependenciesMonorepoChildren(
 /** The keys of the returned map are the "name" fields of the child "package.json" files. */
 async function getMonorepoChildPackageMap(
   monorepoRoot: string,
-  monorepoDirectoryNames: readonly string[],
 ): Promise<ReadonlyMap<string, MonorepoChildPackage>> {
-  const childPackageEntries = await filterMapAsync(
-    monorepoDirectoryNames,
-    async (
-      directoryName,
-    ): Promise<readonly [string, MonorepoChildPackage] | undefined> => {
-      const packageJSONPath = path.join(
-        monorepoRoot,
-        "packages",
-        directoryName,
-        "package.json",
-      );
-      const packageJSONExists = await isFile(packageJSONPath);
-      if (!packageJSONExists) {
-        return undefined;
-      }
+  const monorepoPackages = await getMonorepoPackages(monorepoRoot);
 
-      const packageJSON = await getPackageJSON(packageJSONPath);
+  return new Map(
+    monorepoPackages.map(({ packageJSONPath, packageJSON }) => {
       const { name } = packageJSON;
       assertStringNotEmpty(
         name,
@@ -217,14 +190,12 @@ async function getMonorepoChildPackageMap(
       return [
         name,
         {
-          packageJSONPath,
           packageJSON,
+          packageJSONPath,
         },
-      ];
-    },
+      ] as const;
+    }),
   );
-
-  return new Map(childPackageEntries);
 }
 
 async function writeMonorepoChildPendingUpdates(
@@ -251,7 +222,6 @@ async function writeMonorepoChildPendingUpdates(
       );
     }
 
-    const packageJSONString = `${JSON.stringify(packageJSON, undefined, 2)}\n`; // Prettify it.
-    await writeFile(childPackage.packageJSONPath, packageJSONString);
+    await writeJSON(childPackage.packageJSONPath, packageJSON);
   });
 }

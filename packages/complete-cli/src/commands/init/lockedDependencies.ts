@@ -9,6 +9,6 @@ export const LOCKED_DEPENDENCIES: readonly LockedDependency[] = [
   {
     name: "typescript",
     version: "6.0.3",
-    reason: "ESLint and typescript-eslint do not support TypeScript 7 yet.",
+    reason: "TSESLint does not work yet with TypeScript 7.",
   },
 ];

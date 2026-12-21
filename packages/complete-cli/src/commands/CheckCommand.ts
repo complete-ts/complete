@@ -9,14 +9,8 @@ import {
   readFile,
 } from "complete-node";
 import path from "node:path";
-import {
-  ACTION_YML,
-  ACTION_YML_TEMPLATE_PATH,
-  CWD,
-  TEMPLATE_FILE_RENAMES,
-  TEMPLATES_DYNAMIC_DIR,
-  TEMPLATES_STATIC_DIR,
-} from "../constants.js";
+import { CWD, TEMPLATES_STATIC_DIR } from "../constants.js";
+import { getProjectFilePath } from "../templates.js";
 import { getTruncatedText } from "./check/getTruncatedText.js";
 
 const URL_PREFIX =
@@ -48,12 +42,8 @@ export class CheckCommand extends Command {
       ignoreFileNamesSet,
       this.verbose,
     );
-    const dynamicFilesValid = await checkDynamicFiles(
-      ignoreFileNamesSet,
-      this.verbose,
-    );
 
-    if (!staticTemplatesValid || !dynamicFilesValid) {
+    if (!staticTemplatesValid) {
       fatalError("The check command failed.");
     }
   }
@@ -67,11 +57,10 @@ async function checkTemplateDirectory(
 ): Promise<boolean> {
   let allValid = true;
 
-  const templateFilePaths = await getFilePathsInDirectory(
-    templateDirectory,
-    "files",
-    true,
-  );
+  const templateFilePaths = await getFilePathsInDirectory(templateDirectory, {
+    filter: "files",
+    recursive: true,
+  });
 
   // We check the files sequentially and in sorted order so that the output is deterministic.
   for (const templateFilePath of templateFilePaths.toSorted()) {
@@ -80,11 +69,11 @@ async function checkTemplateDirectory(
       continue;
     }
 
-    const relativeTemplateFilePath = path.relative(
+    const projectFilePath = getProjectFilePath(
       templateDirectory,
       templateFilePath,
+      CWD,
     );
-    const projectFilePath = getProjectFilePath(relativeTemplateFilePath);
 
     const projectFileName = path.basename(projectFilePath);
     if (ignoreFileNamesSet.has(projectFileName)) {
@@ -103,36 +92,6 @@ async function checkTemplateDirectory(
   }
 
   return allValid;
-}
-
-function getProjectFilePath(relativeTemplateFilePath: string) {
-  const directoryName = path.dirname(relativeTemplateFilePath);
-  const templateFileName = path.basename(relativeTemplateFilePath);
-  const projectFileName =
-    TEMPLATE_FILE_RENAMES.get(templateFileName) ?? templateFileName;
-
-  return path.join(CWD, directoryName, projectFileName);
-}
-
-/** @returns Whether the dynamic files were valid. */
-async function checkDynamicFiles(
-  ignoreFileNamesSet: ReadonlySet<string>,
-  verbose: boolean,
-): Promise<boolean> {
-  if (ignoreFileNamesSet.has(ACTION_YML)) {
-    return true;
-  }
-
-  const relativeTemplateFilePath = path.relative(
-    TEMPLATES_DYNAMIC_DIR,
-    ACTION_YML_TEMPLATE_PATH,
-  );
-  const projectFilePath = path.join(CWD, relativeTemplateFilePath);
-  return await compareTextFiles(
-    projectFilePath,
-    ACTION_YML_TEMPLATE_PATH,
-    verbose,
-  );
 }
 
 /** @returns Whether the project file is valid in reference to the template file. */

@@ -15,6 +15,7 @@ export * from "./functions/monorepoUpdate.js";
 export * from "./functions/nukeDependencies.js";
 export * from "./functions/packageJSON.js";
 export * from "./functions/packageManager.js";
+export * from "./functions/publish.js";
 export * from "./functions/readWrite.js";
 export * from "./functions/runtime.js";
 export * from "./functions/scriptHelpers.js";

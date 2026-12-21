@@ -12,7 +12,6 @@ import {
   getJSONC,
   getPackageManagerInstallArgs,
   makeDirectory,
-  PackageManager,
   readFile,
   updatePackageJSONDependencies,
   writeFile,
@@ -20,9 +19,7 @@ import {
 import { applyEdits, modify } from "jsonc-parser";
 import path from "node:path";
 import {
-  ACTION_YML,
-  ACTION_YML_TEMPLATE_PATH,
-  TEMPLATE_FILE_RENAMES,
+  DEFAULT_PACKAGE_MANAGER,
   TEMPLATES_DYNAMIC_DIR,
   TEMPLATES_STATIC_DIR,
 } from "../../constants.js";
@@ -32,6 +29,7 @@ import {
   writePackageMetadataDependencyLocks,
 } from "../../packageMetadata.js";
 import { promptError, promptLog, promptSpinnerStart } from "../../prompt.js";
+import { getProjectFilePath } from "../../templates.js";
 import { LOCKED_DEPENDENCIES } from "./lockedDependencies.js";
 
 export async function createProject(
@@ -57,8 +55,11 @@ export async function createProject(
     await createPackageMetadataJSON(projectPath),
   ].filter((filePath) => filePath !== undefined);
 
-  // There are no package manager lock files yet, so we have to pass "false" to this function.
-  const updated = await updatePackageJSONDependencies(projectPath, false, true);
+  // The dependencies are installed later on with a spinner (unless the user skips the install).
+  const updated = await updatePackageJSONDependencies(projectPath, {
+    installAfterUpdate: false,
+    quiet: true,
+  });
 
   // An existing "package.json" file might already be up to date, but the template versions must
   // always be replaced.
@@ -87,22 +88,17 @@ async function copyStaticFiles(
 ): Promise<readonly string[]> {
   const templateFilePaths = await getFilePathsInDirectory(
     TEMPLATES_STATIC_DIR,
-    "files",
-    true,
+    {
+      filter: "files",
+      recursive: true,
+    },
   );
 
   return await filterMapAsync(templateFilePaths, async (templateFilePath) => {
-    const relativeTemplateFilePath = path.relative(
+    const projectFilePath = getProjectFilePath(
       TEMPLATES_STATIC_DIR,
       templateFilePath,
-    );
-    const templateFileName = path.basename(relativeTemplateFilePath);
-    const projectFileName =
-      TEMPLATE_FILE_RENAMES.get(templateFileName) ?? templateFileName;
-    const projectFilePath = path.join(
       projectPath,
-      path.dirname(relativeTemplateFilePath),
-      projectFileName,
     );
 
     const projectFileExists = await exists(projectFilePath);
@@ -123,19 +119,6 @@ async function copyDynamicFiles(
   projectPath: string,
 ): Promise<ReadonlyArray<string | undefined>> {
   const createdFilePaths: Array<string | undefined> = [];
-
-  // `.github/actions/setup/action.yml`
-  {
-    const template = await readFile(ACTION_YML_TEMPLATE_PATH);
-    const destinationPath = path.join(
-      projectPath,
-      ".github",
-      "actions",
-      "setup",
-      ACTION_YML,
-    );
-    createdFilePaths.push(await writeNewFile(destinationPath, template));
-  }
 
   // `.gitignore`
   {
@@ -254,7 +237,7 @@ async function installNodeModules(projectPath: string, skipInstall: boolean) {
     return;
   }
 
-  const installArgs = getPackageManagerInstallArgs(PackageManager.bun);
+  const installArgs = getPackageManagerInstallArgs(DEFAULT_PACKAGE_MANAGER);
   const s = promptSpinnerStart(
     `Installing the project dependencies with "${installArgs.join(" ")}". (This can take a long time.)`,
   );
