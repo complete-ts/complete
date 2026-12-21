@@ -14,8 +14,8 @@ import { isCommentOnOwnLine, isSeparatorLine } from "./comments.js";
 interface LeadingLineCommentBlock {
   readonly mergedText: string;
   readonly originalComments: readonly TSESTree.Comment[];
-  readonly firstComment: TSESTree.Comment;
-  readonly lastComment: TSESTree.Comment;
+  readonly range: TSESTree.Range;
+  readonly loc: TSESTree.SourceLocation;
 }
 
 /**
@@ -78,14 +78,22 @@ function getCommentBlocks(
     }
   }
 
-  return commentGroups.map((commentGroup) => ({
-    firstComment: commentGroup[0],
-    lastComment: commentGroup.at(-1) ?? commentGroup[0],
-    mergedText: commentGroup
-      .map((comment) => getTextWithoutLeadingSpace(comment))
-      .join("\n"),
-    originalComments: commentGroup,
-  }));
+  return commentGroups.map((commentGroup) => {
+    const firstComment = commentGroup[0];
+    const lastComment = commentGroup.at(-1) ?? firstComment;
+
+    return {
+      loc: {
+        end: lastComment.loc.end,
+        start: firstComment.loc.start,
+      },
+      mergedText: commentGroup
+        .map((comment) => getTextWithoutLeadingSpace(comment))
+        .join("\n"),
+      originalComments: commentGroup,
+      range: [firstComment.range[0], lastComment.range[1]],
+    };
+  });
 }
 
 /**

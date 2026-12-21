@@ -10,7 +10,7 @@ export const preferUnknownTypeAnnotations = createRule<Options, MessageIds>({
     type: "problem",
     docs: {
       description:
-        "Require variable type annotations over as unknown assertions",
+        "Requires variable type annotations over as unknown assertions",
       recommended: true,
       requiresTypeChecking: false,
     },

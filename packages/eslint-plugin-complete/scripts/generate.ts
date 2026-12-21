@@ -6,27 +6,19 @@ if (import.meta.main) {
   await generateAll();
 }
 
-export async function generateAll(quiet = false): Promise<void> {
+export async function generateAll(): Promise<void> {
   // Generating rules must come before configs and readme because it builds the "rules.ts" file
   // (which is parsed later on).
-  if (!quiet) {
-    console.log('Generating "rules.ts"...');
-  }
+  console.log('Generating "rules.ts"...');
   await generateRulesTS();
 
-  if (!quiet) {
-    console.log('Generating "recommended.ts"...');
-  }
+  console.log('Generating "recommended.ts"...');
   await generateRecommendedTS();
 
-  if (!quiet) {
-    console.log(
-      'Generating "website-root.md" and all of the individual rule docs...',
-    );
-  }
+  console.log(
+    'Generating "website-root.md" and all of the individual rule docs...',
+  );
   await $`bun run docs`;
 
-  if (!quiet) {
-    console.log("Success!");
-  }
+  console.log("Success!");
 }

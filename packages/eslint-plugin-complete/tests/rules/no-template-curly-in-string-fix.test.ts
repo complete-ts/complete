@@ -20,5 +20,23 @@ const fooString = "foo: \${foo}";
 const fooString = \`foo: \${foo}\`;
       `,
     },
+    {
+      code: `
+const fooString = "a\\n\${foo}\\\\b";
+      `,
+      errors: [{ messageId: "unexpectedTemplateExpression" }],
+      output: `
+const fooString = \`a\\n\${foo}\\\\b\`;
+      `,
+    },
+    {
+      code: `
+const fooString = 'it\\'s \${foo} \`bar\`';
+      `,
+      errors: [{ messageId: "unexpectedTemplateExpression" }],
+      output: `
+const fooString = \`it's \${foo} \\\`bar\\\`\`;
+      `,
+    },
   ],
 });

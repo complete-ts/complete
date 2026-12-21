@@ -63,9 +63,27 @@ ignore = Option.String("-i,--ignore", {
 });
       `,
     },
+    {
+      code: `
+someFunction({
+  bar: "value",
+}, anotherArgumentThatIsVeryLongIndeed, yetAnotherArgumentThatIsLong);
+      `,
+    },
   ],
 
   invalid: [
+    {
+      code: `
+const someLongVariableNameForTesting = {
+  bar: "value",
+};
+      `,
+      output: `
+const someLongVariableNameForTesting = { bar: "value" };
+      `,
+      errors: [{ messageId: "consistentObjectBraces" }],
+    },
     {
       code: `
 const foo = {

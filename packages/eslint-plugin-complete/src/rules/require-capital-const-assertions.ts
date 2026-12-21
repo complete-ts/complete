@@ -1,4 +1,3 @@
-import type { TSESTree } from "@typescript-eslint/utils";
 import { AST_NODE_TYPES } from "@typescript-eslint/utils";
 import { createRule, getCapitalizedConstDeclarators } from "../utils.js";
 
@@ -8,7 +7,6 @@ export type MessageIds = "noConstAssertion";
 const ARRAY_OR_OBJECT_EXPRESSION_TYPES: ReadonlySet<AST_NODE_TYPES> = new Set([
   AST_NODE_TYPES.ArrayExpression,
   AST_NODE_TYPES.ObjectExpression,
-  AST_NODE_TYPES.TSSatisfiesExpression,
 ]);
 
 export const requireCapitalConstAssertions = createRule<Options, MessageIds>({
@@ -17,7 +15,7 @@ export const requireCapitalConstAssertions = createRule<Options, MessageIds>({
     type: "problem",
     docs: {
       description:
-        "Requires a capital letter for named objects and arrays that have a const assertion",
+        "Requires const assertions for objects and arrays assigned to capitalized variables",
       recommended: true,
       requiresTypeChecking: false,
     },
@@ -32,41 +30,24 @@ export const requireCapitalConstAssertions = createRule<Options, MessageIds>({
     VariableDeclaration(node) {
       for (const declaration of getCapitalizedConstDeclarators(node)) {
         const { init } = declaration;
-        if (
-          init === null
-          || !ARRAY_OR_OBJECT_EXPRESSION_TYPES.has(init.type)
-          || (init.type === AST_NODE_TYPES.TSSatisfiesExpression
-            && hasConstAssertion(init))
-        ) {
+        if (init === null) {
+          continue;
+        }
+
+        const expression =
+          init.type === AST_NODE_TYPES.TSSatisfiesExpression
+            ? init.expression
+            : init;
+        if (!ARRAY_OR_OBJECT_EXPRESSION_TYPES.has(expression.type)) {
           continue;
         }
 
         context.report({
           loc: node.loc,
           messageId: "noConstAssertion",
-          fix: (fixer) =>
-            // Inserting "as const" after a `satisfies` expression would put it in the wrong place.
-            init.type === AST_NODE_TYPES.TSSatisfiesExpression
-              ? // eslint-disable-next-line unicorn/no-null
-                null
-              : fixer.insertTextAfter(init, " as const"),
+          fix: (fixer) => fixer.insertTextAfter(expression, " as const"),
         });
       }
     },
   }),
 });
-
-/** The "as const" part is nested within the `TSSatisfiesExpression` node as another expression. */
-function hasConstAssertion(init: TSESTree.TSSatisfiesExpression): boolean {
-  const { expression } = init;
-  if (expression.type !== AST_NODE_TYPES.TSAsExpression) {
-    return false;
-  }
-
-  const { typeAnnotation } = expression;
-  return (
-    typeAnnotation.type === AST_NODE_TYPES.TSTypeReference
-    && typeAnnotation.typeName.type === AST_NODE_TYPES.Identifier
-    && typeAnnotation.typeName.name === "const"
-  );
-}

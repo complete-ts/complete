@@ -81,11 +81,9 @@ function getObjectValuesArgument(node: TSESTree.ForOfStatement):
       readonly property: TSESTree.Identifier;
     }
   | undefined {
-  const staticMemberCall = getStaticMemberCall(node.right);
+  const staticMemberCall = getStaticMemberCall(node.right, "Object");
   if (
     staticMemberCall === undefined
-    || staticMemberCall.object.type !== AST_NODE_TYPES.Identifier
-    || staticMemberCall.object.name !== "Object"
     || staticMemberCall.methodName !== "values"
   ) {
     return undefined;

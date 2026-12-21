@@ -93,6 +93,20 @@ const FOO = {
 } satisfies Record<MyEnum, string>;
   `,
   errors: [{ messageId: "noConstAssertion" }],
+  output: `
+const FOO = {
+  [MyEnum.Value1]: "something1",
+  [MyEnum.Value2]: "something2",
+  [MyEnum.Value3]: "something3",
+} as const satisfies Record<MyEnum, string>;
+  `,
+});
+
+valid.push({
+  name: "Function call with satisfies",
+  code: `
+const FOO = getFoo() satisfies Foo;
+  `,
 });
 
 valid.push({

@@ -22,6 +22,20 @@ interface CheckPropertyOrderOptions<MessageIds extends string> {
   ) => string;
 }
 
+/** Maps each name to its index, ignoring duplicate names. */
+export function getPropertyOrderFromNames(
+  propertyNames: readonly string[],
+): ReadonlyMap<string, number> {
+  const propertyOrder = new Map<string, number>();
+  for (const propertyName of propertyNames) {
+    if (!propertyOrder.has(propertyName)) {
+      propertyOrder.set(propertyName, propertyOrder.size);
+    }
+  }
+
+  return propertyOrder;
+}
+
 /** Reports the first property that is out of order, with a fix that sorts all of the properties. */
 export function checkPropertyOrder<MessageIds extends string>({
   context,

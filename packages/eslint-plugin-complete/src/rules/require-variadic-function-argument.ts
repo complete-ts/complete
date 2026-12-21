@@ -32,7 +32,7 @@ export const requireVariadicFunctionArgument = createRule<Options, MessageIds>({
     type: "problem",
     docs: {
       description:
-        "Requires that variadic functions must be supplied with at least one argument",
+        "Requires variadic functions to be supplied with at least one argument",
       recommended: true,
       requiresTypeChecking: true,
     },

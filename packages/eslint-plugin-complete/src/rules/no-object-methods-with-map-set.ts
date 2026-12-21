@@ -1,4 +1,5 @@
-import { AST_NODE_TYPES, ESLintUtils } from "@typescript-eslint/utils";
+import { getConstrainedTypeAtLocation } from "@typescript-eslint/type-utils";
+import { ESLintUtils } from "@typescript-eslint/utils";
 import { getCollection } from "../typeUtils.js";
 import { createRule, getStaticMemberCall } from "../utils.js";
 
@@ -69,12 +70,8 @@ export const noObjectMethodsWithMapSet = createRule<Options, MessageIds>({
 
     return {
       CallExpression(node) {
-        const staticMemberCall = getStaticMemberCall(node);
-        if (
-          staticMemberCall === undefined
-          || staticMemberCall.object.type !== AST_NODE_TYPES.Identifier
-          || staticMemberCall.object.name !== "Object"
-        ) {
+        const staticMemberCall = getStaticMemberCall(node, "Object");
+        if (staticMemberCall === undefined) {
           return;
         }
 
@@ -84,7 +81,10 @@ export const noObjectMethodsWithMapSet = createRule<Options, MessageIds>({
           return;
         }
 
-        const type = parserServices.getTypeAtLocation(firstArgument);
+        const type = getConstrainedTypeAtLocation(
+          parserServices,
+          firstArgument,
+        );
         const collection = getCollection(type);
         if (collection === undefined || collection.kind === "array") {
           return;

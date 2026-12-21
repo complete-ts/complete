@@ -32,8 +32,7 @@ const config = {
     "packages/eslint-plugin-complete": {
       ignore: [
         "eslint-doc-generator.config.mjs",
-        "src/template.ts",
-        "tests/template.ts",
+        "scripts/templates/**",
         "tests/fixtures/file.ts",
       ],
       ignoreDependencies: [

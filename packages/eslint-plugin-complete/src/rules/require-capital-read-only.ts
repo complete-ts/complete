@@ -28,9 +28,9 @@ export const requireCapitalReadOnly = createRule<Options, MessageIds>({
     schema: [],
     messages: {
       readOnlyMap:
-        'Maps with a capital letter must be explicitly annotated as "ReadOnlyMap".',
+        'Maps with a capital letter must be explicitly annotated as "ReadonlyMap".',
       readOnlySet:
-        'Sets with a capital letter must be explicitly annotated as "ReadOnlySet".',
+        'Sets with a capital letter must be explicitly annotated as "ReadonlySet".',
       readOnlyArray:
         'Arrays with a capital letter must be explicitly annotated as "readonly" or "ReadonlyArray".',
       readOnlyObject:

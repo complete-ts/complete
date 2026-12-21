@@ -2,7 +2,7 @@
 
 💼 This rule is enabled in the ✅ `recommended` config.
 
-📝 Require code and comments to only contain ASCII characters.
+📝 Requires code and comments to only contain ASCII characters.
 
 ⚙️ This rule is configurable.
 

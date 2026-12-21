@@ -44,18 +44,18 @@ export const noMutableReturn = createRule<Options, MessageIds>({
     function checkReturnType(
       node: TSESTree.FunctionDeclaration | TSESTree.FunctionExpression,
     ) {
-      for (const returnType of getReturnTypes(parserServices, node)) {
-        const realReturnType = getRealType(parserServices.program, returnType);
+      const mutableCollectionKind = getReturnTypes(parserServices, node)
+        .flatMap((returnType) =>
+          unionConstituents(getRealType(parserServices.program, returnType)),
+        )
+        .map((t) => getMutableCollectionKind(t))
+        .find((kind) => kind !== undefined);
 
-        for (const t of unionConstituents(realReturnType)) {
-          const mutableCollectionKind = getMutableCollectionKind(t);
-          if (mutableCollectionKind !== undefined) {
-            context.report({
-              loc: getLoc(node),
-              messageId: MESSAGE_IDS[mutableCollectionKind],
-            });
-          }
-        }
+      if (mutableCollectionKind !== undefined) {
+        context.report({
+          loc: getLoc(node),
+          messageId: MESSAGE_IDS[mutableCollectionKind],
+        });
       }
     }
 
@@ -77,15 +77,7 @@ function getLoc(
 ): TSESTree.SourceLocation {
   const { returnType } = node;
   if (returnType !== undefined) {
-    // The return type location starts at the colon instead of at the type, which looks strange.
-    // Thus, we fix this by manually adding 2 to account for the ": ".
-    return {
-      start: {
-        line: returnType.loc.start.line,
-        column: returnType.loc.start.column + 2,
-      },
-      end: returnType.loc.end,
-    };
+    return returnType.typeAnnotation.loc;
   }
 
   if (node.id !== null) {

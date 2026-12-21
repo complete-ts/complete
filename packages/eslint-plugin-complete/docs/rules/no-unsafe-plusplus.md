@@ -4,9 +4,6 @@
 
 📝 Disallows unsafe and confusing uses of the `++` and `--` operators.
 
-💭 This rule requires
-[type information](https://typescript-eslint.io/linting/typed-linting).
-
 <!-- end auto-generated rule header -->
 
 ## Rule Details

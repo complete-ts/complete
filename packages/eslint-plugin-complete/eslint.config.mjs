@@ -23,7 +23,7 @@ export default defineConfig(
   },
 
   {
-    files: ["src/template.ts", "tests/template.ts", "tests/fixtures/file.ts"],
+    files: ["scripts/templates/*.ts", "tests/fixtures/file.ts"],
     rules: {
       "unicorn/no-empty-file": "off",
     },

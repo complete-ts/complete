@@ -1,4 +1,8 @@
-import type { TSESLint, TSESTree } from "@typescript-eslint/utils";
+import type {
+  ParserServicesWithTypeInformation,
+  TSESLint,
+  TSESTree,
+} from "@typescript-eslint/utils";
 import { AST_NODE_TYPES, ESLintUtils } from "@typescript-eslint/utils";
 import {
   isSymbolFlagSet,
@@ -6,7 +10,11 @@ import {
   unionConstituents,
 } from "ts-api-utils";
 import ts from "typescript";
-import { checkPropertyOrder } from "../sortProperties.js";
+import {
+  checkPropertyOrder,
+  getPropertyOrderFromNames,
+} from "../sortProperties.js";
+import { getResolvedSignatureAndDeclaration } from "../typeUtils.js";
 import { createRule, getPropertyName } from "../utils.js";
 
 type Options = [];
@@ -46,7 +54,12 @@ export const sortObjects = createRule<Options, MessageIds>({
     return {
       ObjectExpression(node) {
         const tsNode = parserServices.esTreeNodeToTSNodeMap.get(node);
-        const propertyOrder = getPropertyOrder(checker, tsNode, node);
+        const propertyOrder = getPropertyOrder(
+          parserServices,
+          checker,
+          tsNode,
+          node,
+        );
         const properties = node.properties.filter(
           (property) => property.type === AST_NODE_TYPES.Property,
         );
@@ -82,6 +95,7 @@ function getSeparator(
 }
 
 function getPropertyOrder(
+  parserServices: ParserServicesWithTypeInformation,
   checker: ts.TypeChecker,
   tsNode: ts.Expression,
   node: TSESTree.ObjectExpression,
@@ -100,6 +114,7 @@ function getPropertyOrder(
   }
 
   const genericConstraintPropertyOrder = getGenericConstraintPropertyOrder(
+    parserServices,
     checker,
     tsNode,
     node,
@@ -118,11 +133,15 @@ function getPropertyOrder(
 }
 
 function getGenericConstraintPropertyOrder(
+  parserServices: ParserServicesWithTypeInformation,
   checker: ts.TypeChecker,
   tsNode: ts.Expression,
   node: TSESTree.ObjectExpression,
 ): ReadonlyMap<string, number> {
-  const parameterDeclaration = getResolvedParameterDeclaration(checker, tsNode);
+  const parameterDeclaration = getResolvedParameterDeclaration(
+    parserServices,
+    node,
+  );
   const parameterType = parameterDeclaration?.type;
   if (
     parameterDeclaration === undefined
@@ -150,24 +169,24 @@ function getGenericConstraintPropertyOrder(
 }
 
 function getResolvedParameterDeclaration(
-  checker: ts.TypeChecker,
-  tsNode: ts.Expression,
+  parserServices: ParserServicesWithTypeInformation,
+  node: TSESTree.ObjectExpression,
 ): ts.ParameterDeclaration | undefined {
-  const { parent } = tsNode;
-  if (!ts.isCallExpression(parent)) {
+  const { parent } = node;
+  if (
+    parent.type !== AST_NODE_TYPES.CallExpression
+    && parent.type !== AST_NODE_TYPES.NewExpression
+  ) {
     return undefined;
   }
 
-  const argumentIndex = parent.arguments.indexOf(tsNode);
+  const argumentIndex = parent.arguments.indexOf(node);
   if (argumentIndex === -1) {
     return undefined;
   }
 
-  const signature = checker.getResolvedSignature(parent);
-  const declaration = signature?.declaration;
-  return declaration === undefined || !ts.isFunctionLike(declaration)
-    ? undefined
-    : declaration.parameters.at(argumentIndex);
+  const resolved = getResolvedSignatureAndDeclaration(parserServices, parent);
+  return resolved?.declaration.parameters.at(argumentIndex);
 }
 
 function getDeclaredPropertyOrder(
@@ -216,18 +235,16 @@ function getMappedPropertyOrder(
     return undefined;
   }
 
-  const propertyOrder = new Map<string, number>();
+  const propertyNames: string[] = [];
   for (const member of keyDeclaration.type.types) {
     if (!ts.isLiteralTypeNode(member) || !ts.isStringLiteral(member.literal)) {
       return undefined;
     }
 
-    const propertyName = member.literal.text;
-    if (!propertyOrder.has(propertyName)) {
-      propertyOrder.set(propertyName, propertyOrder.size);
-    }
+    propertyNames.push(member.literal.text);
   }
 
+  const propertyOrder = getPropertyOrderFromNames(propertyNames);
   return getObjectExpressionPropertyNames(node).every((propertyName) =>
     propertyOrder.has(propertyName),
   )
@@ -432,7 +449,6 @@ function getDeclarationPropertyOrder(
     return new Map<string, number>();
   }
 
-  const propertyOrder = new Map<string, number>();
   const sortedPropertyDeclarationPositions =
     propertyDeclarationPositions.toSorted((a, b) => {
       const containerDifference =
@@ -443,14 +459,9 @@ function getDeclarationPropertyOrder(
         : containerDifference;
     });
 
-  for (const [
-    i,
-    { propertyName },
-  ] of sortedPropertyDeclarationPositions.entries()) {
-    propertyOrder.set(propertyName, i);
-  }
-
-  return propertyOrder;
+  return getPropertyOrderFromNames(
+    sortedPropertyDeclarationPositions.map(({ propertyName }) => propertyName),
+  );
 }
 
 function getInheritanceContainerOrder(
@@ -560,11 +571,5 @@ function getAlphabeticalPropertyOrder(
     (a, b) => a.localeCompare(b),
   );
 
-  const propertyOrder = new Map<string, number>();
-
-  for (const [i, propertyName] of propertyNames.entries()) {
-    propertyOrder.set(propertyName, i);
-  }
-
-  return propertyOrder;
+  return getPropertyOrderFromNames(propertyNames);
 }

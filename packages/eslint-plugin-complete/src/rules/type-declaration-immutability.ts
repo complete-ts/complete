@@ -43,7 +43,7 @@ export const typeDeclarationImmutability = createRule<Options, MessageIds>({
   meta: {
     type: "problem",
     docs: {
-      description: "Enforces that interfaces are immutable",
+      description: "Requires interfaces to be immutable",
       recommended: true,
       requiresTypeChecking: true,
     },
@@ -57,23 +57,14 @@ export const typeDeclarationImmutability = createRule<Options, MessageIds>({
     const parserServices = ESLintUtils.getParserServices(context);
     const { program } = parserServices;
     const checker = program.getTypeChecker();
-
     function checkInterface(node: TSESTree.TSInterfaceDeclaration) {
       const type = parserServices.getTypeAtLocation(node);
       const immutabilityCache: ImmutabilityCache = new WeakMap();
-
-      if (
-        isImmutableTypeWithPatches(
-          program,
-          type,
-          IMMUTABILITY_OVERRIDES,
-          immutabilityCache,
-        )
-      ) {
+      if (isImmutable(type, immutabilityCache)) {
         return;
       }
 
-      const offendingFields = getOffendingFields(type);
+      const offendingFields = getOffendingFields(type, immutabilityCache);
       const firstFieldName = offendingFields[0] ?? "(unknown)";
       const violationCount =
         offendingFields.length === 0 ? 1 : offendingFields.length;
@@ -89,17 +80,23 @@ export const typeDeclarationImmutability = createRule<Options, MessageIds>({
       });
     }
 
-    function getOffendingFields(type: ts.Type): readonly string[] {
+    function getOffendingFields(
+      type: ts.Type,
+      immutabilityCache: ImmutabilityCache,
+    ): readonly string[] {
       const offendingFields = type
         .getProperties()
-        .filter((property) => isOffendingProperty(type, property))
+        .filter((property) =>
+          isOffendingProperty(type, property, immutabilityCache),
+        )
         .map((property) => property.getName());
 
       for (const indexKind of [ts.IndexKind.String, ts.IndexKind.Number]) {
         const indexInfo = checker.getIndexInfoOfType(type, indexKind);
         if (
           indexInfo !== undefined
-          && (!indexInfo.isReadonly || !isImmutable(indexInfo.type))
+          && (!indexInfo.isReadonly
+            || !isImmutable(indexInfo.type, immutabilityCache))
         ) {
           offendingFields.push(
             indexKind === ts.IndexKind.String
@@ -115,22 +112,26 @@ export const typeDeclarationImmutability = createRule<Options, MessageIds>({
     function isOffendingProperty(
       containingType: ts.Type,
       property: ts.Symbol,
+      immutabilityCache: ImmutabilityCache,
     ): boolean {
       return (
         !isPropertyReadonlyInType(
           containingType,
           property.getEscapedName(),
           checker,
-        ) || !isImmutable(checker.getTypeOfSymbol(property))
+        ) || !isImmutable(checker.getTypeOfSymbol(property), immutabilityCache)
       );
     }
 
-    function isImmutable(type: ts.Type): boolean {
+    function isImmutable(
+      type: ts.Type,
+      immutabilityCache: ImmutabilityCache,
+    ): boolean {
       return isImmutableTypeWithPatches(
         program,
         type,
         IMMUTABILITY_OVERRIDES,
-        new WeakMap(),
+        immutabilityCache,
       );
     }
 

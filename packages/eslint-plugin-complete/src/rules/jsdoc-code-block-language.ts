@@ -38,7 +38,8 @@ export const jsdocCodeBlockLanguage = createRule({
 
           const start = {
             line: nextLine,
-            column: line.indexOf("```") + " * ".length,
+            column:
+              comment.loc.start.column + " * ".length + line.indexOf("```"),
           };
           const end = {
             line: nextLine + 1,

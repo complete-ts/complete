@@ -119,6 +119,18 @@ logValues({
     },
     {
       code: `
+type Keys = "name" | "description";
+
+declare const Logger: new <T extends Record<Keys, string>>(values: T) => object;
+
+new Logger({
+  name: "foo",
+  description: "A foo.",
+});
+      `,
+    },
+    {
+      code: `
 type Keys = "name" | "description" | "name";
 
 const values: Record<Keys, string> = {

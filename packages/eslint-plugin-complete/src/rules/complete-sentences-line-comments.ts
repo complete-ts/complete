@@ -59,15 +59,11 @@ export const completeSentencesLineComments = createRule<
           continue;
         }
 
-        const { firstComment, lastComment } = commentBlock;
         reportIncompleteSentences(
           context,
           text,
-          [firstComment.range[0], lastComment.range[1]],
-          {
-            start: firstComment.loc.start,
-            end: lastComment.loc.end,
-          },
+          commentBlock.range,
+          commentBlock.loc,
         );
       }
     },

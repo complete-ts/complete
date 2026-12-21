@@ -51,59 +51,54 @@ function checkObjectNode(
     return;
   }
 
-  const needsFix = getNeedsFix(sourceCode, node, openingBrace, closingBrace);
+  const openingBraceOnPropertyLine =
+    openingBrace.loc.end.line === firstProperty.loc.start.line;
+  const closingBraceOnPropertyLine =
+    closingBrace.loc.start.line === lastProperty.loc.end.line;
 
-  if (!needsFix) {
-    return;
+  let replacementText: string;
+  if (getShouldUseMultilineBraces(node)) {
+    const needsFix =
+      openingBraceOnPropertyLine
+      || closingBraceOnPropertyLine
+      || hasTwoPropertiesOnSameLine(node.properties);
+    if (!needsFix) {
+      return;
+    }
+
+    replacementText = getMultilineReplacementText(
+      sourceCode,
+      node.properties,
+      openingBrace,
+    );
+  } else {
+    if (
+      isMultiline(firstProperty)
+      || (openingBraceOnPropertyLine && closingBraceOnPropertyLine)
+    ) {
+      return;
+    }
+
+    replacementText = `{ ${sourceCode.getText(firstProperty)} }`;
+    if (!canUseSingleLineBraces(sourceCode, node, replacementText)) {
+      return;
+    }
   }
+
+  const hasComments = sourceCode.commentsExistBetween(
+    openingBrace,
+    closingBrace,
+  );
 
   context.report({
     node,
     messageId: "consistentObjectBraces",
     *fix(fixer) {
-      const replacement = getReplacementText(
-        sourceCode,
-        node,
-        openingBrace,
-        closingBrace,
-      );
-      if (replacement === undefined) {
-        return;
+      if (!hasComments) {
+        yield fixer.replaceText(node, replacementText);
       }
-
-      yield fixer.replaceText(node, replacement);
     },
   });
-}
-
-function getNeedsFix(
-  sourceCode: TSESLint.SourceCode,
-  node: TSESTree.ObjectExpression,
-  openingBrace: TSESTree.Token,
-  closingBrace: TSESTree.Token,
-): boolean {
-  const firstProperty = node.properties.at(0);
-  const lastProperty = node.properties.at(-1);
-  if (firstProperty === undefined || lastProperty === undefined) {
-    return false;
-  }
-
-  if (getShouldUseMultilineBraces(node)) {
-    return (
-      openingBrace.loc.end.line === firstProperty.loc.start.line
-      || closingBrace.loc.start.line === lastProperty.loc.end.line
-      || hasTwoPropertiesOnSameLine(node.properties)
-    );
-  }
-
-  return node.properties.length === 1
-    ? !isMultiline(firstProperty)
-        && canUseSingleLineBraces(sourceCode, node)
-        && (openingBrace.loc.end.line !== firstProperty.loc.start.line
-          || closingBrace.loc.start.line !== lastProperty.loc.end.line)
-    : openingBrace.loc.end.line === firstProperty.loc.start.line
-        || closingBrace.loc.start.line === lastProperty.loc.end.line
-        || hasTwoPropertiesOnSameLine(node.properties);
 }
 
 function hasTwoPropertiesOnSameLine(
@@ -116,32 +111,6 @@ function hasTwoPropertiesOnSameLine(
       && property.loc.end.line === nextProperty.loc.start.line
     );
   });
-}
-
-function getReplacementText(
-  sourceCode: TSESLint.SourceCode,
-  node: TSESTree.ObjectExpression,
-  openingBrace: TSESTree.Token,
-  closingBrace: TSESTree.Token,
-): string | undefined {
-  if (sourceCode.commentsExistBetween(openingBrace, closingBrace)) {
-    return undefined;
-  }
-
-  const { properties } = node;
-  if (!getShouldUseMultilineBraces(node)) {
-    const property = properties[0];
-    if (property === undefined || isMultiline(property)) {
-      return undefined;
-    }
-
-    const replacementText = `{ ${sourceCode.getText(property)} }`;
-    return canUseSingleLineBraces(sourceCode, node, replacementText)
-      ? replacementText
-      : undefined;
-  }
-
-  return getMultilineReplacementText(sourceCode, properties, openingBrace);
 }
 
 function getMultilineReplacementText(
@@ -222,15 +191,16 @@ function isMultiline(node: TSESTree.Node): boolean {
 function canUseSingleLineBraces(
   sourceCode: TSESLint.SourceCode,
   node: TSESTree.ObjectExpression,
-  replacementText = sourceCode.getText(node),
+  replacementText: string,
 ): boolean {
-  const line = sourceCode.lines[node.loc.start.line - 1];
-  if (line === undefined) {
+  const startLine = sourceCode.lines[node.loc.start.line - 1];
+  const endLine = sourceCode.lines[node.loc.end.line - 1];
+  if (startLine === undefined || endLine === undefined) {
     return false;
   }
 
-  const prefix = line.slice(0, node.loc.start.column);
-  const suffix = line.slice(node.loc.end.column);
+  const prefix = startLine.slice(0, node.loc.start.column);
+  const suffix = endLine.slice(node.loc.end.column);
   return (
     prefix.length + replacementText.length + suffix.length
     <= PRETTIER_DEFAULT_PRINT_WIDTH

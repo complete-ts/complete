@@ -2,7 +2,7 @@
 
 💼 This rule is enabled in the ✅ `recommended` config.
 
-📝 Require function parameters to be typed as `readonly` to prevent accidental
+📝 Requires function parameters to be typed as `readonly` to prevent accidental
 mutation of inputs.
 
 ⚙️ This rule is configurable.

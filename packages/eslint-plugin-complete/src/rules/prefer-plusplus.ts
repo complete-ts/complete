@@ -1,4 +1,6 @@
-import { ESLintUtils } from "@typescript-eslint/utils";
+import { getConstrainedTypeAtLocation } from "@typescript-eslint/type-utils";
+import { AST_NODE_TYPES, ESLintUtils } from "@typescript-eslint/utils";
+import { isTypeFlagSet, unionConstituents } from "ts-api-utils";
 import ts from "typescript";
 import { createRule } from "../utils.js";
 
@@ -11,9 +13,9 @@ export const preferPlusplus = createRule<Options, MessageIds>({
     type: "problem",
     docs: {
       description:
-        "Require `++` or `--` operators instead of assignment operators where applicable",
+        "Requires `++` or `--` operators instead of assignment operators where applicable",
       recommended: true,
-      requiresTypeChecking: false,
+      requiresTypeChecking: true,
     },
     fixable: "code",
     schema: [],
@@ -31,29 +33,32 @@ export const preferPlusplus = createRule<Options, MessageIds>({
           return;
         }
 
-        const tsNodeRight = parserServices.esTreeNodeToTSNodeMap.get(
-          node.right,
-        );
         if (
-          !ts.isNumericLiteral(tsNodeRight)
-          || tsNodeRight.getText() !== "1"
+          node.right.type !== AST_NODE_TYPES.Literal
+          || node.right.raw !== "1"
         ) {
           return;
         }
 
-        const messageId = node.operator === "+=" ? "plusPlus" : "minusMinus";
+        const type = getConstrainedTypeAtLocation(parserServices, node.left);
+        const isNumber = unionConstituents(type).every((t) =>
+          isTypeFlagSet(t, ts.TypeFlags.NumberLike),
+        );
+        if (!isNumber) {
+          return;
+        }
+
+        const isPlus = node.operator === "+=";
+        const newOperator = isPlus ? "++" : "--";
 
         context.report({
           loc: node.loc,
-          messageId,
-          fix(fixer) {
-            const tsNodeLeft = parserServices.esTreeNodeToTSNodeMap.get(
-              node.left,
-            );
-            const newOperator = node.operator === "+=" ? "++" : "--";
-            const newExpression = tsNodeLeft.getText() + newOperator;
-            return fixer.replaceText(node, newExpression);
-          },
+          messageId: isPlus ? "plusPlus" : "minusMinus",
+          fix: (fixer) =>
+            fixer.replaceText(
+              node,
+              context.sourceCode.getText(node.left) + newOperator,
+            ),
         });
       },
     };

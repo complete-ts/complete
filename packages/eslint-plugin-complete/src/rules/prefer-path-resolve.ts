@@ -20,15 +20,14 @@ export const preferPathResolve = createRule({
   create(context) {
     return {
       CallExpression(node) {
-        const staticMemberCall = getStaticMemberCall(node);
+        const staticMemberCall = getStaticMemberCall(node, "path");
         if (
           staticMemberCall === undefined
-          || staticMemberCall.object.type !== AST_NODE_TYPES.Identifier
-          || staticMemberCall.object.name !== "path"
           || staticMemberCall.methodName !== "join"
         ) {
           return;
         }
+
         const { property } = staticMemberCall;
 
         // Check if any argument is "..".

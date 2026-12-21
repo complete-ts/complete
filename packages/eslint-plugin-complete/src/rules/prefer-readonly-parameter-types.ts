@@ -10,7 +10,7 @@ import type { TSESTree } from "@typescript-eslint/utils";
 import { AST_NODE_TYPES, ESLintUtils } from "@typescript-eslint/utils";
 import { unionConstituents } from "ts-api-utils";
 import { getMutableCollectionKind, getTypeName } from "../typeUtils.js";
-import { createRule } from "../utils.js";
+import { createRule, getStaticMemberCall } from "../utils.js";
 
 type Options = [
   {
@@ -29,7 +29,7 @@ export const preferReadonlyParameterTypes = createRule<Options, MessageIds>({
     type: "suggestion",
     docs: {
       description:
-        "Require function parameters to be typed as `readonly` to prevent accidental mutation of inputs",
+        "Requires function parameters to be typed as `readonly` to prevent accidental mutation of inputs",
       recommended: true,
       requiresTypeChecking: true,
     },
@@ -126,13 +126,8 @@ export const preferReadonlyParameterTypes = createRule<Options, MessageIds>({
           node.type === AST_NODE_TYPES.ArrowFunctionExpression
           || node.type === AST_NODE_TYPES.FunctionExpression
         ) {
-          const { parent } = node;
-          if (
-            parent.type === AST_NODE_TYPES.CallExpression
-            && parent.callee.type === AST_NODE_TYPES.MemberExpression
-            && parent.callee.property.type === AST_NODE_TYPES.Identifier
-            && parent.callee.property.name === "map"
-          ) {
+          const staticMemberCall = getStaticMemberCall(node.parent);
+          if (staticMemberCall?.methodName === "map") {
             return;
           }
         }

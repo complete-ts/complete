@@ -2,7 +2,7 @@
 
 💼 This rule is enabled in the ✅ `recommended` config.
 
-📝 Enforces that interfaces are immutable.
+📝 Requires interfaces to be immutable.
 
 💭 This rule requires
 [type information](https://typescript-eslint.io/linting/typed-linting).

@@ -688,6 +688,74 @@ bar = foo || false;
   errors: [{ messageId: "unnecessaryShortCircuit" }],
 });
 
+valid.push({
+  name: "zero on the left side of -",
+  code: `
+declare const foo: number;
+const bar = 0 - foo;
+    `,
+});
+
+valid.push({
+  name: "zero on the left side of >>",
+  code: `
+declare const foo: number;
+const bar = 0 >> foo;
+    `,
+});
+
+valid.push({
+  name: "zero on the left side of >>>",
+  code: `
+declare const foo: number;
+const bar = 0 >>> foo;
+    `,
+});
+
+valid.push({
+  name: "zero on the left side of <<",
+  code: `
+declare const foo: number;
+const bar = 0 << foo;
+    `,
+});
+
+invalid.push({
+  name: "useless zero on the left side of +",
+  code: `
+declare const foo: number;
+const bar = 0 + foo;
+    `,
+  errors: [{ messageId: "unnecessaryZero" }],
+});
+
+invalid.push({
+  name: "useless zero on the left side of |",
+  code: `
+declare const foo: number;
+const bar = 0 | foo;
+    `,
+  errors: [{ messageId: "unnecessaryZero" }],
+});
+
+invalid.push({
+  name: "useless empty single-quoted string",
+  code: `
+declare const foo: string;
+const bar = foo + '';
+    `,
+  errors: [{ messageId: "unnecessaryEmptyString" }],
+});
+
+invalid.push({
+  name: "useless empty template literal",
+  code: `
+declare const foo: string;
+const bar = foo + \`\`;
+    `,
+  errors: [{ messageId: "unnecessaryEmptyString" }],
+});
+
 ruleTester.run("no-unnecessary-assignment", noUnnecessaryAssignment, {
   valid,
   invalid,

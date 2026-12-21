@@ -193,5 +193,13 @@ for (const value of Object.values(MY_SET)) {
       `,
       errors: [{ messageId: "noObjectValuesSet" }],
     },
+    {
+      code: `
+function foo<T extends ReadonlyMap<string, string>>(map: T) {
+  return Object.keys(map);
+}
+      `,
+      errors: [{ messageId: "noObjectKeysMap" }],
+    },
   ],
 });

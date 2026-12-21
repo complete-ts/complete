@@ -49,5 +49,23 @@ ruleTester.run("jsdoc-code-block-language", jsdocCodeBlockLanguage, {
       `,
       errors: [{ messageId: "noLanguage" }],
     },
+    {
+      code: `
+function foo() {
+  /**
+   * \`\`\`
+   * foo();
+   * \`\`\`
+   */
+}
+      `,
+      errors: [
+        {
+          messageId: "noLanguage",
+          line: 4,
+          column: 6,
+        },
+      ],
+    },
   ],
 });

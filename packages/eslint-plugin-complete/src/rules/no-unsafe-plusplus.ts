@@ -9,7 +9,7 @@ export const noUnsafePlusplus = createRule({
       description:
         "Disallows unsafe and confusing uses of the `++` and `--` operators",
       recommended: true,
-      requiresTypeChecking: true,
+      requiresTypeChecking: false,
     },
     schema: [],
     messages: {

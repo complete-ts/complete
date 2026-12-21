@@ -36,5 +36,15 @@ function foo() {
       `,
       errors: [{ messageId: "undefinedReturnType" }],
     },
+    {
+      code: `
+function foo(bar: string): undefined;
+function foo(bar: number): undefined;
+function foo(_bar: string | number): undefined {
+  return;
+}
+      `,
+      errors: [{ messageId: "undefinedReturnType" }],
+    },
   ],
 });

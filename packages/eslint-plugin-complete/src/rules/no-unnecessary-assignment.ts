@@ -4,18 +4,21 @@ import { isTypeFlagSet, unionConstituents } from "ts-api-utils";
 import ts from "typescript";
 import { createRule } from "../utils.js";
 
-const USELESS_OPERATORS_WITH_ZERO: ReadonlySet<string> = new Set([
+const USELESS_OPERATORS_WITH_ZERO_ON_EITHER_SIDE: ReadonlySet<string> = new Set(
+  ["+", "|"],
+);
+
+// "<<" is technically a useless operator, but we whitelist it so that bit flag enums will not cause
+// false positives.
+const USELESS_OPERATORS_WITH_ZERO_ON_RIGHT: ReadonlySet<string> = new Set([
+  ...USELESS_OPERATORS_WITH_ZERO_ON_EITHER_SIDE,
   "-",
-  "+",
-  // "<<" is technically a useless operator, but we whitelist it so that bit flag enums will not
-  // cause false positives.
   ">>",
   ">>>",
-  "|",
 ]);
 
 const USELESS_ASSIGNMENT_OPERATORS_WITH_ZERO: ReadonlySet<string> = new Set(
-  [...USELESS_OPERATORS_WITH_ZERO].map((value) => `${value}=`),
+  [...USELESS_OPERATORS_WITH_ZERO_ON_RIGHT].map((value) => `${value}=`),
 );
 
 export type Options = [];
@@ -164,11 +167,15 @@ export const noUnnecessaryAssignment = createRule<Options, MessageIds>({
       },
 
       BinaryExpression(node) {
-        if (
-          USELESS_OPERATORS_WITH_ZERO.has(node.operator)
-          && ((isNumber(node.left) && isLiteralZero(node.right))
-            || (isNumber(node.right) && isLiteralZero(node.left)))
-        ) {
+        const hasUselessZeroOnRight =
+          USELESS_OPERATORS_WITH_ZERO_ON_RIGHT.has(node.operator)
+          && isNumber(node.left)
+          && isLiteralZero(node.right);
+        const hasUselessZeroOnLeft =
+          USELESS_OPERATORS_WITH_ZERO_ON_EITHER_SIDE.has(node.operator)
+          && isNumber(node.right)
+          && isLiteralZero(node.left);
+        if (hasUselessZeroOnRight || hasUselessZeroOnLeft) {
           context.report({
             loc: node.loc,
             messageId: "unnecessaryZero",
@@ -200,89 +207,35 @@ export const noUnnecessaryAssignment = createRule<Options, MessageIds>({
           return;
         }
 
-        if (
-          node.operator === "||"
-          && isBoolean(node.left)
-          && isBooleanValue(node.right, false)
-        ) {
-          context.report({
-            loc: node.loc,
-            messageId: "unnecessaryShortCircuit",
-            data: {
-              operator: node.operator,
-            },
-          });
-        }
+        const shortCircuitChecks: Record<
+          TSESTree.LogicalExpression["operator"],
+          ReadonlyArray<() => boolean>
+        > = {
+          "||": [
+            () => isBoolean(node.left) && isBooleanValue(node.right, false),
+            () => isNumber(node.left) && isNumberOrStringValue(node.right, 0),
+            () => isString(node.left) && isNumberOrStringValue(node.right, ""),
+          ],
+          "&&": [
+            () => isBoolean(node.left) && isBooleanValue(node.right, true),
+          ],
+          "??": [
+            () =>
+              hasFlagAndNotOtherFlag(
+                node.left,
+                ts.TypeFlags.Null,
+                ts.TypeFlags.Undefined,
+              ) && isNull(node.right),
+            () =>
+              hasFlagAndNotOtherFlag(
+                node.left,
+                ts.TypeFlags.Undefined,
+                ts.TypeFlags.Null,
+              ) && isUndefined(node.right),
+          ],
+        };
 
-        if (
-          node.operator === "&&"
-          && isBoolean(node.left)
-          && isBooleanValue(node.right, true)
-        ) {
-          context.report({
-            loc: node.loc,
-            messageId: "unnecessaryShortCircuit",
-            data: {
-              operator: node.operator,
-            },
-          });
-        }
-
-        if (
-          node.operator === "||"
-          && isNumber(node.left)
-          && isNumberOrStringValue(node.right, 0)
-        ) {
-          context.report({
-            loc: node.loc,
-            messageId: "unnecessaryShortCircuit",
-            data: {
-              operator: node.operator,
-            },
-          });
-        }
-
-        if (
-          node.operator === "||"
-          && isString(node.left)
-          && isNumberOrStringValue(node.right, "")
-        ) {
-          context.report({
-            loc: node.loc,
-            messageId: "unnecessaryShortCircuit",
-            data: {
-              operator: node.operator,
-            },
-          });
-        }
-
-        if (
-          node.operator === "??"
-          && hasFlagAndNotOtherFlag(
-            node.left,
-            ts.TypeFlags.Null,
-            ts.TypeFlags.Undefined,
-          )
-          && isNull(node.right)
-        ) {
-          context.report({
-            loc: node.loc,
-            messageId: "unnecessaryShortCircuit",
-            data: {
-              operator: node.operator,
-            },
-          });
-        }
-
-        if (
-          node.operator === "??"
-          && hasFlagAndNotOtherFlag(
-            node.left,
-            ts.TypeFlags.Undefined,
-            ts.TypeFlags.Null,
-          )
-          && isUndefined(node.right)
-        ) {
+        if (shortCircuitChecks[node.operator].some((check) => check())) {
           context.report({
             loc: node.loc,
             messageId: "unnecessaryShortCircuit",
@@ -305,5 +258,16 @@ function isLiteralZero(
 function isLiteralEmptyString(
   node: TSESTree.PrivateIdentifier | TSESTree.Expression,
 ): boolean {
-  return node.type === AST_NODE_TYPES.Literal && node.raw === '""';
+  if (node.type === AST_NODE_TYPES.Literal) {
+    return node.value === "";
+  }
+
+  if (node.type === AST_NODE_TYPES.TemplateLiteral) {
+    return (
+      node.expressions.length === 0
+      && node.quasis.every((quasi) => quasi.value.cooked === "")
+    );
+  }
+
+  return false;
 }

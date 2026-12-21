@@ -1,6 +1,9 @@
 import { AST_NODE_TYPES, ESLintUtils } from "@typescript-eslint/utils";
 import type ts from "typescript";
-import { checkPropertyOrder } from "../sortProperties.js";
+import {
+  checkPropertyOrder,
+  getPropertyOrderFromNames,
+} from "../sortProperties.js";
 import { createRule } from "../utils.js";
 
 type Options = [];
@@ -91,5 +94,5 @@ function getPropertyOrder(type: ts.Type): ReadonlyMap<string, number> {
       : a.declaringTypeIndex - b.declaringTypeIndex,
   );
 
-  return new Map(sortedProperties.map(({ name }, i) => [name, i]));
+  return getPropertyOrderFromNames(sortedProperties.map(({ name }) => name));
 }

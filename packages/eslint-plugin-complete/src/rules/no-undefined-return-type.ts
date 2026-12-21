@@ -22,14 +22,16 @@ export const noUndefinedReturnType = createRule({
 
     return {
       FunctionDeclaration(node) {
-        for (const returnType of getReturnTypes(parserServices, node)) {
-          const typeName = getTypeName(returnType);
-          if (typeName === "undefined") {
-            context.report({
-              loc: node.loc,
-              messageId: "undefinedReturnType",
-            });
-          }
+        const hasUndefinedReturnType = getReturnTypes(
+          parserServices,
+          node,
+        ).some((returnType) => getTypeName(returnType) === "undefined");
+
+        if (hasUndefinedReturnType) {
+          context.report({
+            loc: node.loc,
+            messageId: "undefinedReturnType",
+          });
         }
       },
     };

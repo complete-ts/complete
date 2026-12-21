@@ -13,7 +13,8 @@ export const requireAscii = createRule<Options, MessageIds>({
   meta: {
     type: "problem",
     docs: {
-      description: "Require code and comments to only contain ASCII characters",
+      description:
+        "Requires code and comments to only contain ASCII characters",
       recommended: true,
       requiresTypeChecking: false,
     },

@@ -136,5 +136,21 @@ async function getArray(): Promise<string[] | undefined> {
       `,
       errors: [{ messageId: "mutableArray" }],
     },
+    {
+      code: `
+function getArrays(): string[] | number[] {
+  return [];
+}
+      `,
+      errors: [
+        {
+          messageId: "mutableArray",
+          line: 2,
+          column: 23,
+          endLine: 2,
+          endColumn: 42,
+        },
+      ],
+    },
   ],
 });

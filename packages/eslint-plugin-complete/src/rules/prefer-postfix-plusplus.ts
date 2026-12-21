@@ -5,9 +5,9 @@ export const preferPostfixPlusplus = createRule({
   meta: {
     type: "problem",
     docs: {
-      description: "Require `i++` instead of `++i` and `i--` instead of `--i`",
+      description: "Requires `i++` instead of `++i` and `i--` instead of `--i`",
       recommended: true,
-      requiresTypeChecking: true,
+      requiresTypeChecking: false,
     },
     schema: [],
     messages: {

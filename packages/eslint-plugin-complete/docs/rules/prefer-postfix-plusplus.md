@@ -2,10 +2,7 @@
 
 💼 This rule is enabled in the ✅ `recommended` config.
 
-📝 Require `i++` instead of `++i` and `i--` instead of `--i`.
-
-💭 This rule requires
-[type information](https://typescript-eslint.io/linting/typed-linting).
+📝 Requires `i++` instead of `++i` and `i--` instead of `--i`.
 
 <!-- end auto-generated rule header -->
 

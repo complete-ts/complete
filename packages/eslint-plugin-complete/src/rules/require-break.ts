@@ -10,7 +10,7 @@ export type MessageIds = "noBreak";
 export const requireBreak = createRule<Options, MessageIds>({
   name: "require-break",
   meta: {
-    type: "layout",
+    type: "problem",
     docs: {
       description:
         "Requires that each non-fallthrough case of a switch statement has a `break` statement",

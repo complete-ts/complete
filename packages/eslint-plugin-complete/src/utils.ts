@@ -146,8 +146,13 @@ export function getPropertyName(
   }
 }
 
+/**
+ * Matches `foo.bar()`. If `objectName` is provided, the object must be an identifier with that
+ * name.
+ */
 export function getStaticMemberCall(
   node: TSESTree.Node,
+  objectName?: string,
 ): StaticMemberCall | undefined {
   if (node.type !== AST_NODE_TYPES.CallExpression) {
     return undefined;
@@ -158,6 +163,14 @@ export function getStaticMemberCall(
     callee.type !== AST_NODE_TYPES.MemberExpression
     || callee.computed
     || callee.property.type !== AST_NODE_TYPES.Identifier
+  ) {
+    return undefined;
+  }
+
+  if (
+    objectName !== undefined
+    && (callee.object.type !== AST_NODE_TYPES.Identifier
+      || callee.object.name !== objectName)
   ) {
     return undefined;
   }

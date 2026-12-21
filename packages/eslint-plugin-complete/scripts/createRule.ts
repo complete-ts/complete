@@ -9,10 +9,11 @@ const DOCS_PATH = path.join(PACKAGE_ROOT, "docs");
 const TEMPLATE_MD_PATH = path.join(DOCS_PATH, "template.md");
 
 const SRC_PATH = path.join(PACKAGE_ROOT, "src");
-const TEMPLATE_SRC_PATH = path.join(SRC_PATH, "template.ts");
-
 const TESTS_PATH = path.join(PACKAGE_ROOT, "tests");
-const TEMPLATE_TEST_PATH = path.join(TESTS_PATH, "template.ts");
+
+const TEMPLATES_PATH = path.join(PACKAGE_ROOT, "scripts", "templates");
+const TEMPLATE_SRC_PATH = path.join(TEMPLATES_PATH, "rule.ts");
+const TEMPLATE_TEST_PATH = path.join(TEMPLATES_PATH, "ruleTest.ts");
 
 await createRule();
 

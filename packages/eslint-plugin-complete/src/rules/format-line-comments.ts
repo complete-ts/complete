@@ -36,9 +36,9 @@ export const formatLineComments = createRule<Options, MessageIds>({
       const commentBlocks = getLeadingLineCommentBlocks(context.sourceCode);
 
       for (const commentBlock of commentBlocks) {
-        const { firstComment, lastComment } = commentBlock;
+        const { range, loc } = commentBlock;
 
-        const leftWhitespaceLength = firstComment.loc.start.column;
+        const leftWhitespaceLength = loc.start.column;
         const leftWhitespace = " ".repeat(leftWhitespaceLength);
 
         const originalText = getTextFromComments(
@@ -62,23 +62,13 @@ export const formatLineComments = createRule<Options, MessageIds>({
           !areStringsEqualExcludingTrailingSpaces(originalText, formattedText)
         ) {
           context.report({
-            loc: {
-              start: firstComment.loc.start,
-              end: lastComment.loc.end,
-            },
+            loc,
             messageId: "incorrectlyFormatted",
-            fix: (fixer) => {
-              const [firstCommentStart, _firstCommentEnd] = firstComment.range;
-              const [_lastCommentStart, lastCommentEnd] = lastComment.range;
-              const firstCommentBeginningOfLine =
-                firstCommentStart - firstComment.loc.start.column;
-              const range = [
-                firstCommentBeginningOfLine,
-                lastCommentEnd,
-              ] as const;
-
-              return fixer.replaceTextRange(range, formattedText);
-            },
+            fix: (fixer) =>
+              fixer.replaceTextRange(
+                [range[0] - leftWhitespaceLength, range[1]],
+                formattedText,
+              ),
           });
         }
       }

@@ -32,9 +32,24 @@ export const noTemplateCurlyInStringFix = createRule({
         context.report({
           node,
           messageId: "unexpectedTemplateExpression",
-          fix: (fixer) => fixer.replaceText(node, `\`${node.value}\``),
+          fix: (fixer) =>
+            fixer.replaceText(node, getTemplateLiteralText(node.raw)),
         });
       }
     },
   }),
 });
+
+function getTemplateLiteralText(stringLiteralRaw: string): string {
+  const quote = stringLiteralRaw.slice(0, 1);
+  const escapedQuote = `\\${quote}`;
+  const text = stringLiteralRaw.slice(1, -1).replaceAll(/\\.|`/gsv, (match) => {
+    if (match === "`") {
+      return "\\`";
+    }
+
+    return match === escapedQuote ? quote : match;
+  });
+
+  return `\`${text}\``;
+}
