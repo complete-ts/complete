@@ -16,7 +16,7 @@ import {
 import { ExecaError, ExecaSyncError } from "execa";
 import { Listr } from "listr2";
 import path from "node:path";
-import { getPackageRoot } from "../internal.js";
+import { getPackageRoot, TYPE_CHECK_COMMAND } from "../internal.js";
 import { $q } from "./execa.js";
 import { deleteFileOrDirectory, isFile } from "./file.js";
 import { getPackageJSON } from "./packageJSON.js";
@@ -25,13 +25,6 @@ import { isBunRuntime } from "./runtime.js";
 import { getArgs } from "./utils.js";
 
 export { sleep } from "complete-common";
-
-/**
- * "--no-script" prevents Bun from running a "check" script from the "package.json" file instead.
- */
-const TYPE_CHECK_COMMAND = isBunRuntime()
-  ? "bun check --no-script"
-  : "tsc --noEmit";
 
 /**
  * The commands that the `lintCommands` helper function runs by default. These are the standard

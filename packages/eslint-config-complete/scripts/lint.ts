@@ -4,12 +4,7 @@ import {
 } from "complete-node";
 import { WEBSITE_ROOT_PATH, setReadmeRules } from "./docs.js";
 
-await monorepoLintCommands(
-  import.meta.dirname,
-  [["checkDocs", checkDocs]],
-  false,
-  "bun",
-);
+await monorepoLintCommands(import.meta.dirname, [["checkDocs", checkDocs]]);
 
 async function checkDocs() {
   await assertGeneratedFilesUnchanged(

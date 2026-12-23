@@ -5,12 +5,9 @@ import { LOCKED_DEPENDENCIES } from "../src/commands/init/lockedDependencies.js"
 
 const REPO_ROOT = path.resolve(import.meta.dirname, "..", "..", "..");
 
-await monorepoLintCommands(
-  import.meta.dirname,
-  [["checkLockedDependencies", checkLockedDependencies]],
-  false,
-  "bun",
-);
+await monorepoLintCommands(import.meta.dirname, [
+  ["checkLockedDependencies", checkLockedDependencies],
+]);
 
 /**
  * The versions locked in new projects must match the versions that this monorepo uses, so that they
