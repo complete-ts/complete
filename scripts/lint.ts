@@ -19,7 +19,7 @@ await lintCommands(import.meta.dirname, [
   ...defaultLintCommands,
 
   // The monorepo does not have a "scripts/tsconfig.json" file.
-  "tsc --noEmit",
+  "bun check --no-script",
 
   // We have to exclude the packages directory.
   "eslint scripts *.js *.mjs",

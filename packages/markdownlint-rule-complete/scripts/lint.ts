@@ -21,9 +21,12 @@ const MARKDOWNLINT_CLI2_CONFIG_PATH = path.join(
   ".markdownlint-cli2.jsonc",
 );
 
-await monorepoLintCommands(import.meta.dirname, [
-  ["checkRuleRegistrations", checkRuleRegistrations],
-]);
+await monorepoLintCommands(
+  import.meta.dirname,
+  [["checkRuleRegistrations", checkRuleRegistrations]],
+  false,
+  "bun",
+);
 
 /**
  * Every rule must be present in the rules directory, the "src/index.ts" file, the

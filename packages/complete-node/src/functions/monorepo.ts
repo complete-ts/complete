@@ -159,8 +159,8 @@ export async function monorepoBuildScript(
 
 /**
  * Helper function to lint a package of a monorepo with the `lintCommands` helper function. It
- * type-checks the package with `tsc`, along with the "scripts" and "tests" directories if they have
- * a "tsconfig.json" file, and then runs ESLint.
+ * type-checks the package, along with the "scripts" and "tests" directories if they have a
+ * "tsconfig.json" file, and then runs ESLint.
  *
  * (Prettier, Knip, and CSpell are not included, since they are run once for the entire monorepo.)
  *
@@ -168,13 +168,19 @@ export async function monorepoBuildScript(
  *                          package root).
  * @param extraCommands Optional. Additional commands or functions to run at the same time.
  * @param quiet Optional. If true, will not print the time taken. Defaults to false.
+ * @param typeChecker Optional. The tool to type-check with. Use "bun" to run `bun check`, which is
+ *                    faster than `tsc` but requires a version of Bun that has a type checker.
+ *                    Defaults to "tsc".
  */
 export async function monorepoLintCommands(
   importMetaDirname: string,
   extraCommands: readonly LintCommand[] = [],
   quiet = false,
+  typeChecker: "tsc" | "bun" = "tsc",
 ): Promise<void> {
   const packageRoot = await getPackageRoot(importMetaDirname);
+  const typeCheckCommand =
+    typeChecker === "bun" ? "bun check --no-script" : "tsc --noEmit";
   const subprojectCommands = await filterAsync(
     ["scripts", "tests"],
     async (directoryName) =>
@@ -184,10 +190,10 @@ export async function monorepoLintCommands(
   await lintCommands(
     importMetaDirname,
     [
-      "tsc --noEmit",
+      typeCheckCommand,
       ...subprojectCommands.map(
         (directoryName) =>
-          `tsc --noEmit --project ./${directoryName}/tsconfig.json`,
+          `${typeCheckCommand} --project ./${directoryName}/tsconfig.json`,
       ),
       "eslint",
       ...extraCommands,

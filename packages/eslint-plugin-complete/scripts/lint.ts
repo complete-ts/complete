@@ -15,7 +15,7 @@ const CODE_GENERATION_OUTPUT_PATHS = [
 ] as const;
 
 await lintScript(import.meta.dirname, async () => {
-  await monorepoLintCommands(import.meta.dirname, [], true);
+  await monorepoLintCommands(import.meta.dirname, [], true, "bun");
 
   // We cannot do generation at the same time as the other linting because it changes the
   // compilation output, creating a race condition.
