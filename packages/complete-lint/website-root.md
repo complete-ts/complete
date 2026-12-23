@@ -189,14 +189,7 @@ in parallel:
 ```ts
 import { lintCommands } from "complete-node";
 
-await lintCommands(import.meta.dirname);
-```
-
-By default, the `lintCommands` function runs the commands in the
-`DEFAULT_LINT_COMMANDS` array from `complete-node`, which are:
-
-```ts
-[
+await lintCommands(import.meta.dirname, [
   // Use TypeScript to type-check the code.
   "tsc --noEmit",
   "tsc --noEmit --project ./scripts/tsconfig.json",
@@ -222,17 +215,15 @@ By default, the `lintCommands` function runs the commands in the
 
   // Check for template updates.
   "complete-cli check",
-];
+]);
 ```
 
-If you want to run additional checks, you can provide your own array. Each
-element is either a command or a tuple of a name and an asynchronous function:
+Each element of the array is either a command or a tuple of a name and an
+asynchronous function, so you can add, remove, or customize any of the checks:
 
 ```ts
-import { DEFAULT_LINT_COMMANDS, lintCommands } from "complete-node";
-
 await lintCommands(import.meta.dirname, [
-  ...DEFAULT_LINT_COMMANDS,
+  // ...
   "tsc --noEmit --project ./tests/tsconfig.json",
   ["checkSomething", checkSomething],
 ]);
@@ -240,6 +231,17 @@ await lintCommands(import.meta.dirname, [
 async function checkSomething() {
   // Throw an error if the check fails.
 }
+```
+
+Alternatively, if you want a cleaner lint script, you can omit providing the
+array, and the `lintCommands` function will run the commands in the
+`DEFAULT_LINT_COMMANDS` array from `complete-node` (which are the same as the
+ones above):
+
+```ts
+import { lintCommands } from "complete-node";
+
+await lintCommands(import.meta.dirname);
 ```
 
 Additionally, you can also optionally put the script in your "package.json"
