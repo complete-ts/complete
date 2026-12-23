@@ -190,9 +190,10 @@ in parallel:
 import { lintCommands } from "complete-node";
 
 await lintCommands(import.meta.dirname, [
-  // Use TypeScript to type-check the code.
-  "tsc --noEmit",
-  "tsc --noEmit --project ./scripts/tsconfig.json",
+  // Use Bun to type-check the code.
+  // - "--no-script" makes it ignore any "check" script in the "package.json" file.
+  "bun check --no-script",
+  "bun check --no-script --project ./scripts/tsconfig.json",
 
   // Use ESLint to lint the TypeScript code.
   "eslint",
@@ -224,7 +225,7 @@ asynchronous function, so you can add, remove, or customize any of the checks:
 ```ts
 await lintCommands(import.meta.dirname, [
   // ...
-  "tsc --noEmit --project ./tests/tsconfig.json",
+  "bun check --no-script --project ./tests/tsconfig.json",
   ["checkSomething", checkSomething],
 ]);
 
@@ -236,7 +237,8 @@ async function checkSomething() {
 Alternatively, if you want a cleaner lint script, you can omit providing the
 array, and the `lintCommands` function will run the commands in the
 `DEFAULT_LINT_COMMANDS` array from `complete-node` (which are the same as the
-ones above):
+ones above, except that `tsc --noEmit` is used instead of `bun check` if you run
+the script with Node.js):
 
 ```ts
 import { lintCommands } from "complete-node";

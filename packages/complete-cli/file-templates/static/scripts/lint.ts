@@ -1,9 +1,10 @@
 import { lintCommands } from "complete-node";
 
 await lintCommands(import.meta.dirname, [
-  // Use TypeScript to type-check the code.
-  "tsc --noEmit",
-  "tsc --noEmit --project ./scripts/tsconfig.json",
+  // Use Bun to type-check the code.
+  // - "--no-script" makes it ignore any "check" script in the "package.json" file.
+  "bun check --no-script",
+  "bun check --no-script --project ./scripts/tsconfig.json",
 
   // Use ESLint to lint the TypeScript code.
   "eslint",

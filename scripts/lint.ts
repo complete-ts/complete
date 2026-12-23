@@ -5,9 +5,9 @@ import { DEFAULT_LINT_COMMANDS, lintCommands } from "complete-node";
 
 /** The monorepo runs these tools with different arguments than the defaults. */
 const OVERRIDDEN_TOOLS: ReadonlySet<string> = new Set([
+  "bun",
   "complete-cli",
   "eslint",
-  "tsc",
 ]);
 
 const defaultLintCommands = DEFAULT_LINT_COMMANDS.filter((command) => {

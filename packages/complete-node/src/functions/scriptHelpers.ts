@@ -27,16 +27,25 @@ import { getArgs } from "./utils.js";
 export { sleep } from "complete-common";
 
 /**
+ * "--no-script" prevents Bun from running a "check" script from the "package.json" file instead.
+ */
+const TYPE_CHECK_COMMAND = isBunRuntime()
+  ? "bun check --no-script"
+  : "tsc --noEmit";
+
+/**
  * The commands that the `lintCommands` helper function runs by default. These are the standard
  * tools that are listed in the documentation for `complete-lint`:
  * https://complete-ts.github.io/complete-lint#step-5---create-a-lint-script
  *
+ * The code is type-checked with `bun check` when running in Bun and with `tsc` otherwise.
+ *
  * This should match what is listed in the "complete-lint/website-root.md" file.
  */
 export const DEFAULT_LINT_COMMANDS = [
-  // Use TypeScript to type-check the code.
-  "tsc --noEmit",
-  "tsc --noEmit --project ./scripts/tsconfig.json",
+  // Type-check the code.
+  TYPE_CHECK_COMMAND,
+  `${TYPE_CHECK_COMMAND} --project ./scripts/tsconfig.json`,
 
   // Use ESLint to lint the TypeScript code.
   "eslint",
