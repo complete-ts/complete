@@ -479,13 +479,12 @@ const bar = foo || 1;
     `,
 });
 
-invalid.push({
-  name: "invalid number short-circuit with pipe-pipe and literal",
+valid.push({
+  name: "NaN-replacing number short-circuit with pipe-pipe and literal",
   code: `
 declare const foo: number;
 const bar = foo || 0;
     `,
-  errors: [{ messageId: "unnecessaryShortCircuit" }],
 });
 
 valid.push({
@@ -497,14 +496,13 @@ const baz = foo || bar;
     `,
 });
 
-invalid.push({
-  name: "invalid number short-circuit with pipe-pipe and variable",
+valid.push({
+  name: "NaN-replacing number short-circuit with pipe-pipe and variable",
   code: `
 declare const foo: number;
 declare const bar: 0;
 const baz = foo || bar;
     `,
-  errors: [{ messageId: "unnecessaryShortCircuit" }],
 });
 
 valid.push({

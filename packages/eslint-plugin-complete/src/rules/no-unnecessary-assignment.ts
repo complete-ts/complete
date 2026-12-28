@@ -91,17 +91,14 @@ export const noUnnecessaryAssignment = createRule<Options, MessageIds>({
       return "intrinsicName" in type && type.intrinsicName === String(value);
     }
 
-    function isNumberOrStringValue(
-      node: TSESTree.Expression,
-      value: number | string,
-    ): boolean {
+    function isEmptyStringValue(node: TSESTree.Expression): boolean {
       // Checking for the literal value is fast, so we do that first.
-      if (node.type === AST_NODE_TYPES.Literal && node.value === value) {
+      if (node.type === AST_NODE_TYPES.Literal && node.value === "") {
         return true;
       }
 
       const type = parserServices.getTypeAtLocation(node);
-      return "value" in type && type.value === value;
+      return "value" in type && type.value === "";
     }
 
     /**
@@ -213,8 +210,7 @@ export const noUnnecessaryAssignment = createRule<Options, MessageIds>({
         > = {
           "||": [
             () => isBoolean(node.left) && isBooleanValue(node.right, false),
-            () => isNumber(node.left) && isNumberOrStringValue(node.right, 0),
-            () => isString(node.left) && isNumberOrStringValue(node.right, ""),
+            () => isString(node.left) && isEmptyStringValue(node.right),
           ],
           "&&": [
             () => isBoolean(node.left) && isBooleanValue(node.right, true),

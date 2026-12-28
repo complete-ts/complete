@@ -37,10 +37,6 @@ const bar = foo || false;
 const baz = foo && true;
 
 // Bad
-declare const foo: number;
-const bar = foo || 0;
-
-// Bad
 declare const foo: string;
 const bar = foo || "";
 
@@ -56,6 +52,9 @@ const bar = foo ?? undefined;
 Note that while "<<" is technically a useless operator when combined with 0,
 this rule will not report on it so that bit flag enums will not cause false
 positives.
+
+Similarly, this rule will not report on `foo || 0`, because it replaces `NaN`
+with 0.
 
 ## Options
 
